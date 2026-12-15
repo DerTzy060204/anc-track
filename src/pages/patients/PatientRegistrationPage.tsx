@@ -7,7 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Save, UserPlus, UserCheck, Calendar } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Save, UserPlus, UserCheck, Calendar, Printer } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../components/ui/card';
 import { SelectField } from '../../components/ui/select';
@@ -452,19 +452,29 @@ export function PatientRegistrationPage() {
             {isEditing ? 'Update patient information' : 'Enter patient demographic and contact information'}
           </p>
         </div>
-        <Button type="submit" form="registration-form" disabled={isSubmitting || isFormSubmitting}>
-          {isSubmitting || isFormSubmitting ? (
-            <>
-              <Save className="mr-2 h-4 w-4 animate-spin" />
-              Saving...
-            </>
-          ) : (
-            <>
-              {isEditing ? <UserCheck className="mr-2 h-4 w-4" /> : <UserPlus className="mr-2 h-4 w-4" />}
-              {isEditing ? 'Update' : 'Register'}
-            </>
+        <div className="flex items-center gap-2">
+          {isEditing && id && (
+            <Button asChild type="button" variant="outline">
+              <Link to={`/patients/${id}/registration-ancillary/print`}>
+                <Printer className="mr-2 h-4 w-4" />
+                Print Forms
+              </Link>
+            </Button>
           )}
-        </Button>
+          <Button type="submit" form="registration-form" disabled={isSubmitting || isFormSubmitting}>
+            {isSubmitting || isFormSubmitting ? (
+              <>
+                <Save className="mr-2 h-4 w-4 animate-spin" />
+                Saving...
+              </>
+            ) : (
+              <>
+                {isEditing ? <UserCheck className="mr-2 h-4 w-4" /> : <UserPlus className="mr-2 h-4 w-4" />}
+                {isEditing ? 'Update' : 'Register'}
+              </>
+            )}
+          </Button>
+        </div>
       </div>
 
       <form id="registration-form" onSubmit={handleSubmit(onSubmit)} className="space-y-6">

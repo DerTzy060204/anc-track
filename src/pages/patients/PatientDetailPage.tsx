@@ -168,6 +168,30 @@ export function PatientDetailPage() {
                     </Link>
                   </Button>
                   <Button asChild variant="outline" className="w-full justify-start">
+                    <Link to={`/patients/${p.id}/section-a/print`}>
+                      <FileText className="mr-2 h-4 w-4" />
+                      Print Section A
+                    </Link>
+                  </Button>
+                  <Button asChild variant="outline" className="w-full justify-start">
+                    <Link to={`/patients/${p.id}/sections-b`}>
+                      <FileText className="mr-2 h-4 w-4" />
+                      Sections B.1–B.3: General Survey and Warning Signs
+                    </Link>
+                  </Button>
+                  <Button asChild variant="outline" className="w-full justify-start">
+                    <Link to={`/patients/${p.id}/sections-c`}>
+                      <FileText className="mr-2 h-4 w-4" />
+                      Section C: Abdominal and Physical Exam
+                    </Link>
+                  </Button>
+                  <Button asChild variant="outline" className="w-full justify-start">
+                    <Link to={`/patients/${p.id}/review-of-systems`}>
+                      <FileText className="mr-2 h-4 w-4" />
+                      Section B.4: Review of Systems
+                    </Link>
+                  </Button>
+                  <Button asChild variant="outline" className="w-full justify-start">
                     <Link to={`/patients/${p.id}/sections-d-e`}>
                       <FileText className="mr-2 h-4 w-4" />
                       Sections D &amp; E: Diagnosis and Plans
@@ -177,6 +201,12 @@ export function PatientDetailPage() {
                     <Link to={`/patients/${p.id}/ancillary-history`}>
                       <Settings className="mr-2 h-4 w-4" />
                       Ancillary History
+                    </Link>
+                  </Button>
+                  <Button asChild variant="outline" className="w-full justify-start">
+                    <Link to={`/patients/${p.id}/registration-ancillary/print`}>
+                      <FileText className="mr-2 h-4 w-4" />
+                      Print Patient &amp; Ancillary Forms
                     </Link>
                   </Button>
                   <Button asChild variant="outline" className="w-full justify-start">

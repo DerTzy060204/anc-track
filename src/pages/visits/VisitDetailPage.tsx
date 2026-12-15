@@ -19,15 +19,55 @@ import { Link, useNavigate } from 'react-router-dom';
 import { VITAL_SIGNS_RANGES } from '../../constants';
 import { useAuthStore } from '../../store/authStore';
 import { toast } from '../../hooks/use-toast';
-import type { ANCVisit, RiskClassification } from '../../types';
+import type { ANCVisit, LeopoldL1, LeopoldL2, LeopoldL3Ballotable, LeopoldL3Presentation, LeopoldL4, OtherPhysicalExam, RiskClassification } from '../../types';
 
 type ClinicalSectionUpdate = {
-  section: 'diagnosis' | 'plans';
-  data: Pick<Partial<ANCVisit>, 'diagnosis' | 'plansReferrals'>;
+  section: 'abdominal' | 'physical_exam' | 'diagnosis' | 'plans';
+  data: Pick<Partial<ANCVisit>, 'abdominalExam' | 'otherPhysicalExam' | 'diagnosis' | 'plansReferrals'>;
   wasEndorsed: boolean;
 };
 
 const parseLines = (value: string) => value.split('\n').map((line) => line.trim()).filter(Boolean);
+
+type PhysicalExamStatus = OtherPhysicalExam['skinAndNails'] | '';
+type PhysicalExamFormData = {
+  skinAndNails: PhysicalExamStatus;
+  skinAndNailsDetails: string;
+  heent: PhysicalExamStatus;
+  heentDetails: string;
+  cardiovascular: PhysicalExamStatus;
+  cardiovascularDetails: string;
+  chestAndLungs: PhysicalExamStatus;
+  chestAndLungsDetails: string;
+  pelvic: PhysicalExamStatus;
+  pelvicDetails: string;
+  extremities: PhysicalExamStatus;
+  extremitiesDetails: string;
+};
+
+const EMPTY_PHYSICAL_EXAM: PhysicalExamFormData = {
+  skinAndNails: '',
+  skinAndNailsDetails: '',
+  heent: '',
+  heentDetails: '',
+  cardiovascular: '',
+  cardiovascularDetails: '',
+  chestAndLungs: '',
+  chestAndLungsDetails: '',
+  pelvic: '',
+  pelvicDetails: '',
+  extremities: '',
+  extremitiesDetails: '',
+};
+
+const PHYSICAL_EXAM_FIELDS = [
+  { key: 'skinAndNails', details: 'skinAndNailsDetails', label: 'Skin and nails' },
+  { key: 'heent', details: 'heentDetails', label: 'HEENT' },
+  { key: 'cardiovascular', details: 'cardiovascularDetails', label: 'Cardiovascular' },
+  { key: 'chestAndLungs', details: 'chestAndLungsDetails', label: 'Chest and lungs' },
+  { key: 'pelvic', details: 'pelvicDetails', label: 'Pelvic' },
+  { key: 'extremities', details: 'extremitiesDetails', label: 'Extremities' },
+] as const;
 
 export function VisitDetailPage() {
   const { patientId, visitId } = useParams<{ patientId: string; visitId: string }>();
@@ -44,6 +84,18 @@ export function VisitDetailPage() {
   const [specialInstructions, setSpecialInstructions] = useState('');
   const [referralsText, setReferralsText] = useState('');
   const [followUpSchedule, setFollowUpSchedule] = useState('');
+  const [fundicHeight, setFundicHeight] = useState('');
+  const [fetalHeartTones, setFetalHeartTones] = useState('');
+  const [leopoldL1, setLeopoldL1] = useState<LeopoldL1 | ''>('');
+  const [leopoldL2, setLeopoldL2] = useState<LeopoldL2 | ''>('');
+  const [leopoldL3Presentation, setLeopoldL3Presentation] = useState<LeopoldL3Presentation | ''>('');
+  const [leopoldL3Ballotable, setLeopoldL3Ballotable] = useState<LeopoldL3Ballotable | ''>('');
+  const [leopoldL4, setLeopoldL4] = useState<LeopoldL4 | ''>('');
+  const [uterineActivity, setUterineActivity] = useState('');
+  const [cervicalDilation, setCervicalDilation] = useState('');
+  const [cervicalEffacement, setCervicalEffacement] = useState('');
+  const [abdominalOtherFindings, setAbdominalOtherFindings] = useState('');
+  const [physicalExam, setPhysicalExam] = useState<PhysicalExamFormData>(EMPTY_PHYSICAL_EXAM);
   const initializedVisitId = useRef<string | null>(null);
   
   const { data: patient } = useQuery({
@@ -70,12 +122,37 @@ export function VisitDetailPage() {
     setSpecialInstructions(visit.plansReferrals?.specialInstructions || '');
     setReferralsText(visit.plansReferrals?.referrals.join('\n') || '');
     setFollowUpSchedule(visit.plansReferrals?.followUpSchedule || '');
+    setFundicHeight(visit.abdominalExam?.fundicHeight.toString() || '');
+    setFetalHeartTones(visit.abdominalExam?.fetalHeartTones.toString() || '');
+    setLeopoldL1(visit.abdominalExam?.leopoldsManeuvers.l1 || '');
+    setLeopoldL2(visit.abdominalExam?.leopoldsManeuvers.l2 || '');
+    setLeopoldL3Presentation(visit.abdominalExam?.leopoldsManeuvers.l3Presentation || '');
+    setLeopoldL3Ballotable(visit.abdominalExam?.leopoldsManeuvers.l3Ballotable || '');
+    setLeopoldL4(visit.abdominalExam?.leopoldsManeuvers.l4 || '');
+    setUterineActivity(visit.abdominalExam?.uterineActivity || '');
+    setCervicalDilation(visit.abdominalExam?.cervicalDilation?.toString() || '');
+    setCervicalEffacement(visit.abdominalExam?.cervicalEffacement?.toString() || '');
+    setAbdominalOtherFindings(visit.abdominalExam?.otherFindings || '');
+    setPhysicalExam({
+      skinAndNails: visit.otherPhysicalExam?.skinAndNails || '',
+      skinAndNailsDetails: visit.otherPhysicalExam?.skinAndNailsDetails || '',
+      heent: visit.otherPhysicalExam?.heent || '',
+      heentDetails: visit.otherPhysicalExam?.heentDetails || '',
+      cardiovascular: visit.otherPhysicalExam?.cardiovascular || '',
+      cardiovascularDetails: visit.otherPhysicalExam?.cardiovascularDetails || '',
+      chestAndLungs: visit.otherPhysicalExam?.chestAndLungs || '',
+      chestAndLungsDetails: visit.otherPhysicalExam?.chestAndLungsDetails || '',
+      pelvic: visit.otherPhysicalExam?.pelvic || '',
+      pelvicDetails: visit.otherPhysicalExam?.pelvicDetails || '',
+      extremities: visit.otherPhysicalExam?.extremities || '',
+      extremitiesDetails: visit.otherPhysicalExam?.extremitiesDetails || '',
+    });
   }, [visit]);
 
   const clinicalSectionsMutation = useMutation({
     mutationFn: async (update: ClinicalSectionUpdate) => {
       if (!user || user.role !== 'doctor' || !visitId) {
-        throw new Error('Only a signed-in doctor can update diagnosis and plans/referrals.');
+        throw new Error('Only a signed-in doctor can update clinical exam findings, diagnosis, and plans/referrals.');
       }
       const response = await visitService.updateClinicalSections(
         visitId,
@@ -215,6 +292,79 @@ export function VisitDetailPage() {
           followUpSchedule: followUpSchedule.trim(),
         },
       },
+    });
+  };
+
+  const saveAbdominalExam = () => {
+    const height = Number(fundicHeight);
+    const fetalRate = Number(fetalHeartTones);
+    const dilation = cervicalDilation === '' ? undefined : Number(cervicalDilation);
+    const effacement = cervicalEffacement === '' ? undefined : Number(cervicalEffacement);
+    if (
+      !Number.isFinite(height) || height < 0 || height > 60 ||
+      !Number.isFinite(fetalRate) || fetalRate < 50 || fetalRate > 250 ||
+      !leopoldL1 || !leopoldL2 || !leopoldL3Presentation || !leopoldL3Ballotable || !leopoldL4 ||
+      (dilation !== undefined && (!Number.isFinite(dilation) || dilation < 0 || dilation > 10)) ||
+      (effacement !== undefined && (!Number.isFinite(effacement) || effacement < 0 || effacement > 100))
+    ) {
+      toast({
+        title: 'Abdominal exam is incomplete',
+        description: 'Enter valid fundic height and fetal heart tones, select each Leopold finding, and check optional cervical values.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    clinicalSectionsMutation.mutate({
+      section: 'abdominal',
+      wasEndorsed: v.status === 'endorsed',
+      data: {
+        abdominalExam: {
+          fundicHeight: height,
+          fetalHeartTones: fetalRate,
+          leopoldsManeuvers: {
+            l1: leopoldL1,
+            l2: leopoldL2,
+            l3Presentation: leopoldL3Presentation,
+            l3Ballotable: leopoldL3Ballotable,
+            l4: leopoldL4,
+          },
+          uterineActivity: uterineActivity.trim(),
+          ...(dilation !== undefined ? { cervicalDilation: dilation } : {}),
+          ...(effacement !== undefined ? { cervicalEffacement: effacement } : {}),
+          otherFindings: abdominalOtherFindings.trim(),
+        },
+      },
+    });
+  };
+
+  const saveOtherPhysicalExam = () => {
+    if (PHYSICAL_EXAM_FIELDS.some((field) => !physicalExam[field.key])) {
+      toast({
+        title: 'Physical exam is incomplete',
+        description: 'Choose Unremarkable or With findings for each exam area before saving.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    const exam: OtherPhysicalExam = {
+      skinAndNails: physicalExam.skinAndNails as OtherPhysicalExam['skinAndNails'],
+      skinAndNailsDetails: physicalExam.skinAndNailsDetails.trim(),
+      heent: physicalExam.heent as OtherPhysicalExam['heent'],
+      heentDetails: physicalExam.heentDetails.trim(),
+      cardiovascular: physicalExam.cardiovascular as OtherPhysicalExam['cardiovascular'],
+      cardiovascularDetails: physicalExam.cardiovascularDetails.trim(),
+      chestAndLungs: physicalExam.chestAndLungs as OtherPhysicalExam['chestAndLungs'],
+      chestAndLungsDetails: physicalExam.chestAndLungsDetails.trim(),
+      pelvic: physicalExam.pelvic as OtherPhysicalExam['pelvic'],
+      pelvicDetails: physicalExam.pelvicDetails.trim(),
+      extremities: physicalExam.extremities as OtherPhysicalExam['extremities'],
+      extremitiesDetails: physicalExam.extremitiesDetails.trim(),
+    };
+    clinicalSectionsMutation.mutate({
+      section: 'physical_exam',
+      wasEndorsed: v.status === 'endorsed',
+      data: { otherPhysicalExam: exam },
     });
   };
   
@@ -606,8 +756,128 @@ export function VisitDetailPage() {
         {/* C. Abdominal */}
         <TabsContent value="abdominal">
           <Card>
+            <CardHeader>
+              <CardTitle>Section C. Abdominal Exam Findings</CardTitle>
+            </CardHeader>
             <CardContent>
-              {v.abdominalExam ? (
+              {canEditClinicalSections ? (
+                <div className="space-y-4">
+                  {v.status === 'endorsed' && (
+                    <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                      Saving a correction will clear the current physician endorsement and require re-endorsement.
+                    </p>
+                  )}
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <Input
+                      label="Fundic height (cm) *"
+                      type="number"
+                      min="0"
+                      max="60"
+                      step="0.1"
+                      value={fundicHeight}
+                      onChange={(event) => setFundicHeight(event.target.value)}
+                    />
+                    <Input
+                      label="Fetal heart tones (bpm) *"
+                      type="number"
+                      min="50"
+                      max="250"
+                      value={fetalHeartTones}
+                      onChange={(event) => setFetalHeartTones(event.target.value)}
+                      helperText="Reference range: 110–160 bpm."
+                    />
+                  </div>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <SelectField
+                      label="Leopold's L1: fetal pole *"
+                      placeholder="Select finding"
+                      options={[
+                        { value: 'cephalic', label: 'Cephalic' },
+                        { value: 'breech', label: 'Breech' },
+                        { value: 'transverse', label: 'Transverse' },
+                      ]}
+                      value={leopoldL1}
+                      onChange={(event) => setLeopoldL1(event.target.value as LeopoldL1 | '')}
+                    />
+                    <SelectField
+                      label="Leopold's L2: fetal back *"
+                      placeholder="Select side"
+                      options={[
+                        { value: 'right', label: 'Right' },
+                        { value: 'left', label: 'Left' },
+                      ]}
+                      value={leopoldL2}
+                      onChange={(event) => setLeopoldL2(event.target.value as LeopoldL2 | '')}
+                    />
+                    <SelectField
+                      label="Leopold's L3: presentation *"
+                      placeholder="Select presentation"
+                      options={[
+                        { value: 'cephalic', label: 'Cephalic' },
+                        { value: 'breech', label: 'Breech' },
+                        { value: 'transverse', label: 'Transverse' },
+                      ]}
+                      value={leopoldL3Presentation}
+                      onChange={(event) => setLeopoldL3Presentation(event.target.value as LeopoldL3Presentation | '')}
+                    />
+                    <SelectField
+                      label="Leopold's L3: ballotable *"
+                      placeholder="Select finding"
+                      options={[
+                        { value: 'ballotable', label: 'Ballotable' },
+                        { value: 'non_ballotable', label: 'Non-ballotable' },
+                      ]}
+                      value={leopoldL3Ballotable}
+                      onChange={(event) => setLeopoldL3Ballotable(event.target.value as LeopoldL3Ballotable | '')}
+                    />
+                    <SelectField
+                      label="Leopold's L4: cephalic prominence *"
+                      placeholder="Select finding"
+                      options={[
+                        { value: 'same_side', label: 'On same side as fetal small parts' },
+                        { value: 'fetal_back', label: 'On same side as fetal back' },
+                      ]}
+                      value={leopoldL4}
+                      onChange={(event) => setLeopoldL4(event.target.value as LeopoldL4 | '')}
+                    />
+                    <Input
+                      label="Uterine activity (e.g. Braxton-Hicks)"
+                      value={uterineActivity}
+                      onChange={(event) => setUterineActivity(event.target.value)}
+                    />
+                    <Input
+                      label="Cervical dilation (cm)"
+                      type="number"
+                      min="0"
+                      max="10"
+                      step="0.5"
+                      value={cervicalDilation}
+                      onChange={(event) => setCervicalDilation(event.target.value)}
+                    />
+                    <Input
+                      label="Cervical effacement (%)"
+                      type="number"
+                      min="0"
+                      max="100"
+                      value={cervicalEffacement}
+                      onChange={(event) => setCervicalEffacement(event.target.value)}
+                    />
+                  </div>
+                  <Textarea
+                    label="Other abdominal findings"
+                    value={abdominalOtherFindings}
+                    onChange={(event) => setAbdominalOtherFindings(event.target.value)}
+                    rows={3}
+                  />
+                  <Button
+                    onClick={saveAbdominalExam}
+                    disabled={clinicalSectionsMutation.isPending}
+                    loading={clinicalSectionsMutation.isPending}
+                  >
+                    Save Abdominal Exam
+                  </Button>
+                </div>
+              ) : v.abdominalExam ? (
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="p-4 bg-gray-50 rounded-lg">
                     <p className="text-sm text-muted-foreground">Fundic Height</p>
@@ -668,8 +938,53 @@ export function VisitDetailPage() {
         {/* C. Physical Exam */}
         <TabsContent value="pe">
           <Card>
+            <CardHeader>
+              <CardTitle>Other Physical Exam Findings</CardTitle>
+            </CardHeader>
             <CardContent>
-              {v.otherPhysicalExam ? (
+              {canEditClinicalSections ? (
+                <div className="space-y-4">
+                  {v.status === 'endorsed' && (
+                    <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                      Saving a correction will clear the current physician endorsement and require re-endorsement.
+                    </p>
+                  )}
+                  {PHYSICAL_EXAM_FIELDS.map((field) => (
+                    <div key={field.key} className="grid gap-3 rounded-lg border p-4 md:grid-cols-2">
+                      <SelectField
+                        label={field.label}
+                        placeholder="Select examination result"
+                        options={[
+                          { value: 'unremarkable', label: 'Unremarkable' },
+                          { value: 'with_findings', label: 'With findings' },
+                        ]}
+                        value={physicalExam[field.key]}
+                        onChange={(event) => setPhysicalExam((current) => ({
+                          ...current,
+                          [field.key]: event.target.value as PhysicalExamStatus,
+                        }))}
+                      />
+                      <Textarea
+                        label={`${field.label} details`}
+                        placeholder="Specify findings when present"
+                        value={physicalExam[field.details]}
+                        onChange={(event) => setPhysicalExam((current) => ({
+                          ...current,
+                          [field.details]: event.target.value,
+                        }))}
+                        rows={2}
+                      />
+                    </div>
+                  ))}
+                  <Button
+                    onClick={saveOtherPhysicalExam}
+                    disabled={clinicalSectionsMutation.isPending}
+                    loading={clinicalSectionsMutation.isPending}
+                  >
+                    Save Other Physical Exam
+                  </Button>
+                </div>
+              ) : v.otherPhysicalExam ? (
                 <div className="space-y-3">
                   {[
                     { key: 'skinAndNails', label: 'Skin and Nails' },

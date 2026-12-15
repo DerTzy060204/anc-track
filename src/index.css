@@ -637,6 +637,453 @@
     text-decoration: underline;
   }
 
+  .section-c-screen-title {
+    margin-bottom: 0.5rem;
+    border-bottom: 2px solid #111;
+    font-weight: 700;
+  }
+
+  .section-c-print-header {
+    display: none;
+  }
+
+  .section-c-table {
+    width: 100%;
+    min-width: 1200px;
+    table-layout: fixed;
+    border-collapse: collapse;
+    font-size: 0.7rem;
+  }
+
+  .section-c-table th,
+  .section-c-table td {
+    border: 1px solid #111;
+    padding: 0.35rem;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  .section-c-table th:first-child {
+    width: 15%;
+    text-align: left;
+  }
+
+  .section-c-group-heading th {
+    text-align: center;
+  }
+
+  .review-of-systems-screen-title {
+    margin-bottom: 0.5rem;
+    border-bottom: 2px solid #111;
+    font-weight: 700;
+  }
+
+  .review-of-systems-print-header {
+    display: none;
+  }
+
+  .review-of-systems-table {
+    width: 100%;
+    min-width: 1200px;
+    table-layout: fixed;
+    border-collapse: collapse;
+    font-size: 0.72rem;
+  }
+
+  .review-of-systems-table th,
+  .review-of-systems-table td {
+    border: 1px solid #111;
+    padding: 0.35rem;
+    vertical-align: middle;
+    overflow-wrap: anywhere;
+  }
+
+  .review-of-systems-table th:first-child {
+    width: 16%;
+    text-align: left;
+  }
+
+  .review-of-systems-table thead th,
+  .review-of-systems-highlight-row th,
+  .review-of-systems-highlight-row td {
+    background-color: #e5e7eb;
+  }
+
+  .review-of-systems-group-heading th {
+    text-align: center;
+    background-color: #e5e7eb;
+  }
+
+  .review-of-systems-present {
+    text-align: center;
+    font-weight: 700;
+  }
+
+  .review-of-systems-other-cell {
+    height: 5rem;
+    white-space: pre-wrap;
+  }
+
+  .review-of-systems-visit-link {
+    display: block;
+    margin-top: 0.25rem;
+    font-size: 0.7rem;
+    font-weight: 400;
+    text-decoration: underline;
+  }
+
+  .section-b-screen-title {
+    margin-bottom: 0.5rem;
+    border-bottom: 2px solid #111;
+    font-weight: 700;
+  }
+
+  .section-b-print-header {
+    display: none;
+  }
+
+  .section-b-table {
+    width: 100%;
+    min-width: 1200px;
+    table-layout: fixed;
+    border-collapse: collapse;
+    font-size: 0.72rem;
+  }
+
+  .section-b-table th,
+  .section-b-table td {
+    border: 1px solid #111;
+    padding: 0.35rem;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  .section-b-table th:first-child {
+    width: 14%;
+    text-align: left;
+  }
+
+  .section-b-table thead th,
+  .section-b-highlight-row th,
+  .section-b-highlight-row td,
+  .section-b-group-heading th {
+    background-color: #e5e7eb;
+  }
+
+  .section-b-group-heading th {
+    text-align: center;
+  }
+
+  .section-b-group-heading span,
+  .section-b-normal {
+    font-size: 0.65rem;
+    font-weight: 400;
+  }
+
+  .section-b-survey-cell {
+    height: 8rem;
+  }
+
+  .section-b-warning-row td,
+  .section-b-warning-present {
+    text-align: center;
+  }
+
+  .section-b-warning-present {
+    font-weight: 700;
+  }
+
+  .section-b-gain-note {
+    font-size: 0.8rem;
+  }
+
+  .section-b-visit-link {
+    display: block;
+    margin-top: 0.25rem;
+    font-size: 0.7rem;
+    font-weight: 400;
+    text-decoration: underline;
+  }
+
+  .section-a-print-header {
+    display: none;
+  }
+
+  .section-a-tests-table,
+  .section-a-obstetric-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+
+  .section-a-tests-table {
+    min-width: 1000px;
+    font-size: 0.75rem;
+  }
+
+  .section-a-tests-table th,
+  .section-a-tests-table td,
+  .section-a-obstetric-table th,
+  .section-a-obstetric-table td {
+    border: 1px solid #111;
+    padding: 0.35rem;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+
+  .section-a-tests-table th {
+    text-align: left;
+  }
+
+  .section-a-edd-cell {
+    min-width: 12rem;
+  }
+
+  .section-a-band {
+    margin: 0.4rem 0;
+    border: 1px solid #111;
+    background: #e5e7eb;
+    padding: 0.25rem;
+    text-align: center;
+    font-weight: 700;
+  }
+
+  .section-a-history-grid {
+    display: grid;
+    min-width: 1100px;
+    grid-template-columns: 1.2fr 1fr 0.9fr 1.2fr;
+    gap: 0.35rem;
+  }
+
+  .section-a-panel,
+  .section-a-obstetric-panel,
+  .section-a-contraception-panel {
+    border: 1px solid #111;
+    padding: 0.4rem;
+    font-size: 0.72rem;
+    overflow-wrap: anywhere;
+  }
+
+  .section-a-panel h2,
+  .section-a-obstetric-panel h2,
+  .section-a-contraception-panel h2 {
+    margin: -0.4rem -0.4rem 0.35rem;
+    background: #e5e7eb;
+    padding: 0.3rem;
+    text-align: center;
+    font-weight: 700;
+  }
+
+  .section-a-panel dl {
+    display: grid;
+    grid-template-columns: 42% 58%;
+    gap: 0.2rem;
+  }
+
+  .section-a-panel dt {
+    font-weight: 600;
+  }
+
+  .section-a-panel dd {
+    margin: 0;
+  }
+
+  .section-a-panel-note {
+    margin: 0.25rem 0;
+    font-weight: 600;
+  }
+
+  .section-a-sexual-panel ul {
+    margin: 0.2rem 0 0.35rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  .section-a-lower-grid {
+    display: grid;
+    min-width: 1100px;
+    grid-template-columns: 2fr 1fr;
+    gap: 0.35rem;
+  }
+
+  .section-a-obstetric-table {
+    font-size: 0.62rem;
+  }
+
+  .section-a-obstetric-table th {
+    background: #e5e7eb;
+  }
+
+  .section-a-obstetric-table th:first-child {
+    width: 7%;
+  }
+
+  .section-a-obstetric-table th:nth-child(2) {
+    width: 8%;
+  }
+
+  .section-a-obstetric-table th:nth-child(3) {
+    width: 17%;
+  }
+
+  .section-a-obstetric-table th:nth-child(4),
+  .section-a-obstetric-table th:nth-child(5) {
+    width: 14%;
+  }
+
+  .section-a-obstetric-table th:nth-child(6) {
+    width: 10%;
+  }
+
+  .section-a-obstetric-table th:nth-child(7) {
+    width: 30%;
+  }
+
+  .section-a-empty-obstetric-row td {
+    height: 5rem;
+    text-align: center;
+  }
+
+  .section-a-contraception-panel p {
+    margin-bottom: 0.25rem;
+  }
+
+  .section-a-contraception-panel pre {
+    margin: 0 0 0.35rem;
+    white-space: pre-wrap;
+    font: inherit;
+  }
+
+  .section-a-print-footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    font-size: 0.65rem;
+    font-weight: 600;
+  }
+
+  .registration-ancillary-print {
+    max-width: 70rem;
+    margin: 0 auto;
+  }
+
+  .registration-print-page {
+    background: #fff;
+    color: #111827;
+    border: 1px solid #d1d5db;
+    padding: 1.25rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .registration-print-header {
+    margin-bottom: 0.8rem;
+    text-align: center;
+    font-size: 0.7rem;
+  }
+
+  .registration-print-header h1 {
+    margin: 0.1rem 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+
+  .registration-print-header p {
+    margin: 0.1rem 0;
+  }
+
+  .registration-print-section {
+    margin-bottom: 0.7rem;
+  }
+
+  .registration-print-section h2 {
+    margin: 0;
+    padding: 0.25rem 0.4rem;
+    border: 1px solid #111827;
+    background: #f3f4f6;
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+
+  .registration-print-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 0.68rem;
+  }
+
+  .registration-print-table th,
+  .registration-print-table td {
+    border: 1px solid #6b7280;
+    padding: 0.28rem 0.35rem;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+
+  .registration-print-table th {
+    width: 12%;
+    background: #f9fafb;
+    text-align: left;
+    font-weight: 600;
+  }
+
+  .registration-check {
+    display: inline-block;
+    width: 0.72rem;
+    height: 0.72rem;
+    flex: 0 0 0.72rem;
+    border: 1px solid #111827;
+    vertical-align: -0.12rem;
+  }
+
+  .registration-check.is-checked::after {
+    content: "✓";
+    display: block;
+    margin-top: -0.18rem;
+    text-align: center;
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+
+  .registration-choice {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 0.22rem;
+    margin: 0.05rem 0.55rem 0.05rem 0;
+    white-space: normal;
+  }
+
+  .registration-choice-list {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.15rem;
+  }
+
+  .registration-medical-table td {
+    width: 50%;
+    padding: 0.16rem 0.3rem;
+  }
+
+  .registration-medical-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.3rem;
+  }
+
+  .registration-medical-details {
+    margin-left: auto;
+    overflow-wrap: anywhere;
+  }
+
+  .registration-print-footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 0.75rem;
+    font-size: 0.65rem;
+  }
+
   /* Print styles */
   @media print {
     @page {
@@ -644,6 +1091,11 @@
     }
 
     @page sectionDE {
+      size: landscape;
+      margin: 8mm;
+    }
+
+    @page registrationLandscape {
       size: landscape;
       margin: 8mm;
     }
@@ -728,6 +1180,80 @@
       overflow: visible !important;
     }
 
+    .registration-ancillary-print {
+      page: registrationLandscape;
+      width: 100% !important;
+      max-width: none !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      font-size: 7pt;
+      color: #111 !important;
+    }
+
+    .registration-print-page {
+      border: 0 !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      break-after: page;
+      page-break-after: always;
+    }
+
+    .registration-print-page:last-child {
+      break-after: auto;
+      page-break-after: auto;
+    }
+
+    .registration-print-page-ancillary .registration-print-section {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .registration-print-header {
+      margin-bottom: 3mm;
+      font-size: 7pt;
+    }
+
+    .registration-print-header h1 {
+      font-size: 12pt;
+    }
+
+    .registration-print-section {
+      margin-bottom: 2mm;
+    }
+
+    .registration-print-section h2 {
+      padding: 1mm 1.5mm;
+      font-size: 8pt;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .registration-print-table {
+      font-size: 6.5pt;
+    }
+
+    .registration-print-table th,
+    .registration-print-table td {
+      padding: 1mm 1.2mm !important;
+      border: 1px solid #111 !important;
+    }
+
+    .registration-print-table th {
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .registration-check {
+      width: 0.65rem;
+      height: 0.65rem;
+      flex-basis: 0.65rem;
+    }
+
+    .registration-print-footer {
+      margin-top: 2mm;
+      font-size: 6.5pt;
+    }
+
     .section-de-header {
       margin-bottom: 5mm;
       text-align: center;
@@ -784,6 +1310,389 @@
 
     .section-de-visit-link {
       display: none !important;
+    }
+
+    .section-c-print {
+      page: sectionDE;
+      width: 100% !important;
+      max-width: none !important;
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+
+    .section-c-print .overflow-x-auto {
+      overflow: visible !important;
+    }
+
+    .section-c-print-header {
+      display: block !important;
+      margin-bottom: 5mm;
+      text-align: center;
+      font-size: 8pt;
+    }
+
+    .section-c-print-header h1 {
+      font-size: 14pt;
+      font-weight: 700;
+    }
+
+    .section-c-screen-title {
+      display: none;
+    }
+
+    .section-c-table {
+      width: 100% !important;
+      min-width: 0 !important;
+      table-layout: fixed;
+      border-collapse: collapse;
+      font-size: 6.5pt;
+    }
+
+    .section-c-table th,
+    .section-c-table td {
+      border: 1px solid #111 !important;
+      padding: 1.5mm !important;
+      vertical-align: top;
+      overflow-wrap: anywhere;
+    }
+
+    .section-c-table tr {
+      break-inside: avoid;
+    }
+
+    .section-c-table th:first-child {
+      width: 13%;
+    }
+
+    .section-c-group-heading th {
+      text-align: center;
+    }
+
+    .section-c-writing-row td {
+      height: 22mm;
+    }
+
+    .section-c-page-break {
+      break-before: page;
+      page-break-before: always;
+    }
+
+    .review-of-systems-print {
+      page: sectionDE;
+      width: 100% !important;
+      max-width: none !important;
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+
+    .review-of-systems-print .overflow-x-auto {
+      overflow: visible !important;
+    }
+
+    .review-of-systems-print-header {
+      display: block !important;
+      margin-bottom: 5mm;
+      text-align: center;
+      font-size: 8pt;
+    }
+
+    .review-of-systems-print-header h1 {
+      font-size: 14pt;
+      font-weight: 700;
+    }
+
+    .review-of-systems-screen-title {
+      display: none;
+    }
+
+    .review-of-systems-table {
+      width: 100% !important;
+      min-width: 0 !important;
+      table-layout: fixed;
+      border-collapse: collapse;
+      font-size: 7pt;
+    }
+
+    .review-of-systems-table th,
+    .review-of-systems-table td {
+      border: 1px solid #111 !important;
+      padding: 1.5mm !important;
+      vertical-align: middle;
+      overflow-wrap: anywhere;
+    }
+
+    .review-of-systems-table th:first-child {
+      width: 16%;
+    }
+
+    .review-of-systems-table thead th,
+    .review-of-systems-highlight-row th,
+    .review-of-systems-highlight-row td,
+    .review-of-systems-group-heading th {
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .review-of-systems-table tr {
+      break-inside: avoid;
+    }
+
+    .review-of-systems-present {
+      text-align: center;
+    }
+
+    .review-of-systems-other-cell {
+      height: 20mm;
+    }
+
+    .review-of-systems-visit-link {
+      display: none !important;
+    }
+
+    .review-of-systems-page-break {
+      break-before: page;
+      page-break-before: always;
+    }
+
+    .section-b-print {
+      page: sectionDE;
+      width: 100% !important;
+      max-width: none !important;
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+
+    .section-b-print > section {
+      margin-top: 0 !important;
+    }
+
+    .section-b-print .overflow-x-auto {
+      overflow: visible !important;
+    }
+
+    .section-b-print-header {
+      display: block !important;
+      margin-bottom: 4mm;
+      text-align: center;
+      font-size: 8pt;
+    }
+
+    .section-b-print-header h1 {
+      font-size: 13pt;
+      font-weight: 700;
+    }
+
+    .section-b-screen-title {
+      display: none;
+    }
+
+    .section-b-table {
+      width: 100% !important;
+      min-width: 0 !important;
+      table-layout: fixed;
+      border-collapse: collapse;
+      font-size: 7pt;
+    }
+
+    .section-b-table th,
+    .section-b-table td {
+      border: 1px solid #111 !important;
+      padding: 1mm !important;
+      vertical-align: top;
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+    }
+
+    .section-b-table th:first-child {
+      width: 14%;
+    }
+
+    .section-b-table thead th,
+    .section-b-highlight-row th,
+    .section-b-highlight-row td,
+    .section-b-group-heading th {
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .section-b-survey-cell {
+      height: 34mm;
+    }
+
+    .section-b-writing-row td {
+      height: 6mm;
+    }
+
+    .section-b-weight-gain-row td {
+      height: 18mm;
+    }
+
+    .section-b-warning-row td {
+      height: 5mm;
+      vertical-align: middle;
+      text-align: center;
+    }
+
+    .section-b-gain-note {
+      margin-bottom: 2mm;
+      font-size: 7pt;
+    }
+
+    .section-b-visit-link {
+      display: none !important;
+    }
+
+    .section-b-page-break {
+      break-before: page;
+      page-break-before: always;
+    }
+
+    .section-a-print {
+      page: sectionDE;
+      width: 100% !important;
+      max-width: none !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      font-size: 6pt;
+    }
+
+    .section-a-print > * {
+      margin-top: 0 !important;
+    }
+
+    .section-a-print .overflow-x-auto {
+      overflow: visible !important;
+    }
+
+    .section-a-screen-header {
+      display: none;
+    }
+
+    .section-a-print-header {
+      display: flex !important;
+      align-items: flex-start;
+      justify-content: space-between;
+      margin-bottom: 2mm;
+      font-size: 6.5pt;
+      line-height: 1.15;
+    }
+
+    .section-a-print-header h1 {
+      margin: 0.5mm 0;
+      text-align: center;
+      font-size: 10pt;
+      font-weight: 700;
+    }
+
+    .section-a-patient-name {
+      min-width: 45%;
+      text-align: right;
+      font-weight: 600;
+    }
+
+    .section-a-tests-table {
+      min-width: 0 !important;
+      font-size: 6.2pt;
+    }
+
+    .section-a-tests-table th,
+    .section-a-tests-table td,
+    .section-a-obstetric-table th,
+    .section-a-obstetric-table td {
+      border: 1px solid #111 !important;
+      padding: 1mm !important;
+    }
+
+    .section-a-tests-table th:first-child {
+      width: 16%;
+    }
+
+    .section-a-tests-table td:nth-child(2),
+    .section-a-tests-table td:nth-child(3) {
+      width: 20%;
+    }
+
+    .section-a-edd-cell {
+      min-width: 0;
+    }
+
+    .section-a-band {
+      margin: 1.5mm 0;
+      padding: 1mm;
+      font-size: 7pt;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .section-a-history-grid {
+      min-width: 0;
+      grid-template-columns: 1.2fr 1fr 0.9fr 1.2fr;
+      gap: 1.5mm;
+    }
+
+    .section-a-panel,
+    .section-a-obstetric-panel,
+    .section-a-contraception-panel {
+      padding: 1.2mm;
+      font-size: 5.5pt;
+    }
+
+    .section-a-panel h2,
+    .section-a-obstetric-panel h2,
+    .section-a-contraception-panel h2 {
+      margin: -1.2mm -1.2mm 1mm;
+      padding: 1mm;
+      font-size: 6.3pt;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .section-a-panel dl {
+      grid-template-columns: 42% 58%;
+      gap: 0.6mm;
+    }
+
+    .section-a-panel-note {
+      margin: 0.6mm 0;
+    }
+
+    .section-a-sexual-panel ul {
+      margin: 0.5mm 0 1mm;
+    }
+
+    .section-a-lower-grid {
+      min-width: 0;
+      grid-template-columns: 2fr 1fr;
+      gap: 1.5mm;
+    }
+
+    .section-a-obstetric-table {
+      min-width: 0;
+      font-size: 5pt;
+    }
+
+    .section-a-obstetric-table th {
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .section-a-empty-obstetric-row td {
+      height: 28mm;
+    }
+
+    .section-a-contraception-panel p {
+      margin-bottom: 0.8mm;
+    }
+
+    .section-a-contraception-panel pre {
+      margin-bottom: 1mm;
+      font-size: 4.8pt;
+    }
+
+    .section-a-print-footer {
+      margin-top: 1.5mm;
+      gap: 3mm;
+      font-size: 5pt;
     }
   }
 }

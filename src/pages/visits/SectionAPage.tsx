@@ -1,13 +1,13 @@
 // Section A: OB-Gyne History Page
 
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Controller, useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Plus, Trash2, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, AlertTriangle, Printer } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
@@ -96,22 +96,25 @@ const sexualSchema = z.object({
   stiDetails: z.string().optional(),
 });
 
+const contraceptiveMethodsSchema = z.object({
+  pills: z.boolean(),
+  implants: z.boolean(),
+  injectables: z.boolean(),
+  iud: z.boolean(),
+  condoms: z.boolean(),
+  tubalLigation: z.boolean(),
+  vasectomy: z.boolean(),
+  others: z.boolean(),
+  othersDetails: z.string().optional(),
+});
+
 const contraceptiveSchema = z.object({
   noContraceptiveUse: z.boolean(),
   wantsToStartAfterBirth: z.boolean(),
   doesNotWantContraceptive: z.boolean(),
   withContraceptiveUse: z.boolean(),
-  methods: z.object({
-    pills: z.boolean(),
-    implants: z.boolean(),
-    injectables: z.boolean(),
-    iud: z.boolean(),
-    condoms: z.boolean(),
-    tubalLigation: z.boolean(),
-    vasectomy: z.boolean(),
-    others: z.boolean(),
-    othersDetails: z.string().optional(),
-  }).optional(),
+  preferredMethods: contraceptiveMethodsSchema.optional(),
+  methods: contraceptiveMethodsSchema.optional(),
 });
 
 const sectionASchema = z.object({
@@ -172,6 +175,26 @@ const EMPTY_SECTION_A_VALUES: SectionAFormData = {
     wantsToStartAfterBirth: false,
     doesNotWantContraceptive: false,
     withContraceptiveUse: false,
+    preferredMethods: {
+      pills: false,
+      implants: false,
+      injectables: false,
+      iud: false,
+      condoms: false,
+      tubalLigation: false,
+      vasectomy: false,
+      others: false,
+    },
+    methods: {
+      pills: false,
+      implants: false,
+      injectables: false,
+      iud: false,
+      condoms: false,
+      tubalLigation: false,
+      vasectomy: false,
+      others: false,
+    },
   },
   riskFlags: [],
 };
@@ -219,6 +242,10 @@ function mergeSectionAValues(values: Partial<SectionAFormData> | OBGyneHistory):
     contraceptive: {
       ...EMPTY_SECTION_A_VALUES.contraceptive,
       ...values.contraceptive,
+      preferredMethods: {
+        ...EMPTY_SECTION_A_VALUES.contraceptive.preferredMethods,
+        ...values.contraceptive?.preferredMethods,
+      },
       methods: {
         ...EMPTY_SECTION_A_VALUES.contraceptive.methods,
         ...values.contraceptive?.methods,
@@ -335,9 +362,19 @@ export function SectionAPage() {
           <h1 className="text-3xl font-bold text-gray-900">Section A: OB-Gyne History</h1>
           <p className="text-muted-foreground">Complete obstetric and gynecologic history</p>
         </div>
-        <Button type="submit" form="section-a-form" disabled={isSubmitting}>
-          {isSubmitting ? 'Saving...' : 'Save Section A'}
-        </Button>
+        <div className="flex items-center gap-2">
+          {patientId && (
+            <Button asChild variant="outline">
+              <Link to={`/patients/${patientId}/section-a/print`}>
+                <Printer className="mr-2 h-4 w-4" />
+                Print saved Section A
+              </Link>
+            </Button>
+          )}
+          <Button type="submit" form="section-a-form" disabled={isSubmitting}>
+            {isSubmitting ? 'Saving...' : 'Save Section A'}
+          </Button>
+        </div>
       </div>
       
       <form id="section-a-form" onSubmit={handleSubmit(onSubmit)} className="space-y-6">
@@ -880,13 +917,40 @@ export function SectionAPage() {
                       <Checkbox
                         label="Wants to start after birth"
                         checked={watch('contraceptive.wantsToStartAfterBirth') || false}
-                        onCheckedChange={(checked) => setValue('contraceptive.wantsToStartAfterBirth', checked === true)}
+                        onCheckedChange={(checked) => {
+                          const wantsToStart = checked === true;
+                          setValue('contraceptive.wantsToStartAfterBirth', wantsToStart);
+                          if (wantsToStart) setValue('contraceptive.doesNotWantContraceptive', false);
+                        }}
                       />
                       <Checkbox
                         label="Does not want contraceptive"
                         checked={watch('contraceptive.doesNotWantContraceptive') || false}
-                        onCheckedChange={(checked) => setValue('contraceptive.doesNotWantContraceptive', checked === true)}
+                        onCheckedChange={(checked) => {
+                          const doesNotWant = checked === true;
+                          setValue('contraceptive.doesNotWantContraceptive', doesNotWant);
+                          if (doesNotWant) setValue('contraceptive.wantsToStartAfterBirth', false);
+                        }}
                       />
+                      {watch('contraceptive.wantsToStartAfterBirth') && (
+                        <div className="ml-6 space-y-2">
+                          <h4 className="font-medium">Preferred contraceptive method</h4>
+                          {CONTRACEPTIVE_METHODS.map((method) => (
+                            <Checkbox
+                              key={method.value}
+                              label={method.label}
+                              checked={watch(`contraceptive.preferredMethods.${CONTRACEPTIVE_METHOD_FIELDS[method.value]}`) || false}
+                              onCheckedChange={(checked) => setValue(`contraceptive.preferredMethods.${CONTRACEPTIVE_METHOD_FIELDS[method.value]}`, checked === true)}
+                            />
+                          ))}
+                          {watch('contraceptive.preferredMethods.others') && (
+                            <Input
+                              label="Others (specify)"
+                              {...register('contraceptive.preferredMethods.othersDetails')}
+                            />
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>

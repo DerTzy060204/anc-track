@@ -529,7 +529,7 @@ export const patientService = {
         },
         familyHistory: {
           birthDefects: false,
-          infectiousContacts: { tb: false, leprosy: false, others: false },
+          infectiousContacts: { tb: false, leprosy: false, others: '' },
           conditions: {
             hypertension: false,
             stroke: false,
@@ -659,12 +659,25 @@ export const visitService = {
   },
 
   async update(id: string, data: Partial<ANCVisit>, userId: string, userName: string, userRole: UserRole): Promise<ApiResponse<ANCVisit>> {
+    const isUpdatingDoctorOnlyFields =
+      data.abdominalExam !== undefined ||
+      data.otherPhysicalExam !== undefined ||
+      data.diagnosis !== undefined ||
+      data.plansReferrals !== undefined;
+    if (isUpdatingDoctorOnlyFields && userRole !== 'doctor') {
+      return { data: null, error: 'Only doctors can update clinical exam findings, diagnosis, and plans/referrals', success: false };
+    }
+
     const visits = getStorage<ANCVisit>(STORAGE_KEYS.VISITS);
     const index = visits.findIndex(v => v.id === id);
     if (index === -1) return { data: null, error: 'Visit not found', success: false };
     
     const oldVisit = { ...visits[index] };
-    const clinicalSectionsChanged = data.diagnosis !== undefined || data.plansReferrals !== undefined;
+    const clinicalSectionsChanged =
+      data.abdominalExam !== undefined ||
+      data.otherPhysicalExam !== undefined ||
+      data.diagnosis !== undefined ||
+      data.plansReferrals !== undefined;
     const reopenForClinicalCorrection = oldVisit.status === 'endorsed' && clinicalSectionsChanged;
     const updated = {
       ...visits[index],
@@ -692,16 +705,21 @@ export const visitService = {
 
   async updateClinicalSections(
     id: string,
-    data: Pick<Partial<ANCVisit>, 'diagnosis' | 'plansReferrals'>,
+    data: Pick<Partial<ANCVisit>, 'abdominalExam' | 'otherPhysicalExam' | 'diagnosis' | 'plansReferrals'>,
     userId: string,
     userName: string,
     userRole: UserRole
   ): Promise<ApiResponse<ANCVisit>> {
     if (userRole !== 'doctor') {
-      return { data: null, error: 'Only doctors can update diagnosis and plans/referrals', success: false };
+      return { data: null, error: 'Only doctors can update clinical exam findings, diagnosis, and plans/referrals', success: false };
     }
-    if (data.diagnosis === undefined && data.plansReferrals === undefined) {
-      return { data: null, error: 'No diagnosis or plans/referrals were provided', success: false };
+    if (
+      data.abdominalExam === undefined &&
+      data.otherPhysicalExam === undefined &&
+      data.diagnosis === undefined &&
+      data.plansReferrals === undefined
+    ) {
+      return { data: null, error: 'No clinical section data was provided', success: false };
     }
     return this.update(id, data, userId, userName, userRole);
   },

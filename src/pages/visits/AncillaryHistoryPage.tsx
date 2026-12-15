@@ -1,11 +1,13 @@
 // Ancillary History Page
 
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Save, AlertTriangle, Eye, EyeOff } from 'lucide-react';
+import { ArrowLeft, AlertTriangle, Eye, EyeOff, Printer } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
@@ -13,17 +15,11 @@ import { SelectField } from '../../components/ui/select';
 import { Textarea } from '../../components/ui/textarea';
 import { Checkbox } from '../../components/ui/checkbox';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/tabs';
-import { Separator } from '../../components/ui/separator';
-import { Badge } from '../../components/ui/badge';
 import { patientService } from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
 import { toast } from '../../hooks/use-toast';
-import { ROUTES } from '../../constants';
-import {
-  SMOKING_STATUS_OPTIONS,
-  ALCOHOL_STATUS_OPTIONS,
-  SUBSTANCE_STATUS_OPTIONS,
-} from '../../constants';
+import { cn } from '../../lib/utils';
+import type { AncillaryHistory } from '../../types';
 
 // Add smoking/alcohol/substance options to constants
 const SMOKING_OPTIONS = [
@@ -50,6 +46,12 @@ const SUBSTANCE_OPTIONS = [
 const oralHealthSchema = z.object({
   lastDentistVisit: z.string().optional(),
   proceduresLast6Months: z.string().optional(),
+  procedures: z.object({
+    oralProphylaxis: z.boolean(),
+    cariesControlSdf: z.boolean(),
+    fillingsResinGi: z.boolean(),
+    none: z.boolean(),
+  }).optional(),
 });
 
 const dietaryIntakeSchema = z.object({
@@ -112,6 +114,7 @@ const familyHistorySchema = z.object({
     diabetes: z.boolean(),
     mentalNeurologicalSubstance: z.boolean(),
     cancer: z.boolean(),
+    cancerDetails: z.string().optional(),
   }),
 });
 
@@ -121,7 +124,7 @@ const pastMedicalConditionSchema = z.object({
   details: z.string().optional(),
 });
 
-const pastMedicalHistorySchema = z.record(pastMedicalConditionSchema);
+const pastMedicalHistorySchema = z.record(z.string(), pastMedicalConditionSchema);
 
 const ancillaryHistorySchema = z.object({
   personalSocial: personalSocialSchema,
@@ -154,58 +157,158 @@ const defaultPastMedicalConditions = {
   others: { condition: 'Others', hasCondition: false, details: '' },
 };
 
+const EMPTY_ANCILLARY_VALUES: AncillaryHistoryFormData = {
+  personalSocial: {
+    oralHealth: {
+      lastDentistVisit: '',
+      proceduresLast6Months: '',
+      procedures: {
+        oralProphylaxis: false,
+        cariesControlSdf: false,
+        fillingsResinGi: false,
+        none: false,
+      },
+    },
+    dietaryIntake: { highSugar: false, highFat: false, highSalt: false, lowFiber: false, balancedDiet: true },
+    smoking: { status: 'never', vapeUser: false },
+    alcohol: { status: 'never' },
+    substanceUse: { status: 'never' },
+    mentalHealthTrauma: { historyIpv: false, currentIpv: false, historyPsychologicalDisturbance: false },
+  },
+  familyHistory: {
+    birthDefects: false,
+    infectiousContacts: { tb: false, leprosy: false, others: '' },
+    conditions: {
+      hypertension: false,
+      stroke: false,
+      heartDisease: false,
+      highCholesterol: false,
+      earlyHeartAttack: false,
+      diabetes: false,
+      mentalNeurologicalSubstance: false,
+      cancer: false,
+      cancerDetails: '',
+    },
+  },
+  pastMedicalHistory: defaultPastMedicalConditions,
+};
+
+function mergeAncillaryValues(history?: AncillaryHistory): AncillaryHistoryFormData {
+  return {
+    personalSocial: {
+      ...EMPTY_ANCILLARY_VALUES.personalSocial,
+      ...history?.personalSocial,
+      oralHealth: {
+        ...EMPTY_ANCILLARY_VALUES.personalSocial.oralHealth,
+        ...history?.personalSocial?.oralHealth,
+        procedures: {
+          ...EMPTY_ANCILLARY_VALUES.personalSocial.oralHealth.procedures,
+          ...history?.personalSocial?.oralHealth?.procedures,
+        },
+      },
+      dietaryIntake: {
+        ...EMPTY_ANCILLARY_VALUES.personalSocial.dietaryIntake,
+        ...history?.personalSocial?.dietaryIntake,
+      },
+      smoking: {
+        ...EMPTY_ANCILLARY_VALUES.personalSocial.smoking,
+        ...history?.personalSocial?.smoking,
+      },
+      alcohol: {
+        ...EMPTY_ANCILLARY_VALUES.personalSocial.alcohol,
+        ...history?.personalSocial?.alcohol,
+      },
+      substanceUse: {
+        ...EMPTY_ANCILLARY_VALUES.personalSocial.substanceUse,
+        ...history?.personalSocial?.substanceUse,
+      },
+      mentalHealthTrauma: {
+        ...EMPTY_ANCILLARY_VALUES.personalSocial.mentalHealthTrauma,
+        ...history?.personalSocial?.mentalHealthTrauma,
+      },
+    },
+    familyHistory: {
+      ...EMPTY_ANCILLARY_VALUES.familyHistory,
+      ...history?.familyHistory,
+      infectiousContacts: {
+        ...EMPTY_ANCILLARY_VALUES.familyHistory.infectiousContacts,
+        ...history?.familyHistory?.infectiousContacts,
+        others: typeof history?.familyHistory?.infectiousContacts?.others === 'string'
+          ? history.familyHistory.infectiousContacts.others
+          : '',
+      },
+      conditions: {
+        ...EMPTY_ANCILLARY_VALUES.familyHistory.conditions,
+        ...history?.familyHistory?.conditions,
+      },
+    },
+    pastMedicalHistory: {
+      ...EMPTY_ANCILLARY_VALUES.pastMedicalHistory,
+      ...history?.pastMedicalHistory,
+    },
+  };
+}
+
 export function AncillaryHistoryPage() {
   const { patientId } = useParams<{ patientId: string }>();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { user, isRole } = useAuthStore();
   const isPatient = isRole('patient');
   const [showSensitive, setShowSensitive] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const patientQuery = useQuery({
+    queryKey: ['patient', 'detail', patientId],
+    queryFn: async () => {
+      if (!patientId) throw new Error('Patient ID is missing.');
+      const response = await patientService.getById(patientId);
+      if (!response.success || !response.data) {
+        throw new Error(response.error || 'Patient not found.');
+      }
+      return response.data;
+    },
+    enabled: !!patientId,
+  });
   
   const {
     register,
     handleSubmit,
     watch,
     setValue,
-    formState: { errors },
+    reset,
   } = useForm<AncillaryHistoryFormData>({
     resolver: zodResolver(ancillaryHistorySchema),
-    defaultValues: {
-      personalSocial: {
-        oralHealth: { lastDentistVisit: '', proceduresLast6Months: '' },
-        dietaryIntake: { highSugar: false, highFat: false, highSalt: false, lowFiber: false, balancedDiet: true },
-        smoking: { status: 'never', vapeUser: false },
-        alcohol: { status: 'never' },
-        substanceUse: { status: 'never' },
-        mentalHealthTrauma: { historyIpv: false, currentIpv: false, historyPsychologicalDisturbance: false },
-      },
-      familyHistory: {
-        birthDefects: false,
-        infectiousContacts: { tb: false, leprosy: false },
-        conditions: {
-          hypertension: false,
-          stroke: false,
-          heartDisease: false,
-          highCholesterol: false,
-          earlyHeartAttack: false,
-          diabetes: false,
-          mentalNeurologicalSubstance: false,
-          cancer: false,
-        },
-      },
-      pastMedicalHistory: defaultPastMedicalConditions,
-    },
+    defaultValues: EMPTY_ANCILLARY_VALUES,
     mode: 'onChange',
   });
+
+  useEffect(() => {
+    if (patientQuery.data) reset(mergeAncillaryValues(patientQuery.data.ancillaryHistory));
+  }, [patientQuery.data, reset]);
   
   const onSubmit = async (data: AncillaryHistoryFormData) => {
     setIsSubmitting(true);
     try {
-      // In a real app, update patient's ancillary history
+      if (!patientId) throw new Error('Patient ID is missing.');
+      if (!user?.id) throw new Error('Your user session is unavailable. Please sign in again.');
+      const result = await patientService.update(
+        patientId,
+        { ancillaryHistory: data },
+        user.id,
+      );
+      if (!result.success || !result.data) {
+        throw new Error(result.error || 'Unable to save ancillary history.');
+      }
+      await queryClient.invalidateQueries({ queryKey: ['patient', 'detail', patientId] });
+      await queryClient.invalidateQueries({ queryKey: ['patient', patientId] });
       toast({ title: 'Ancillary history saved successfully' });
       navigate(`/patients/${patientId}`);
-    } catch {
-      toast({ title: 'Failed to save', variant: 'destructive' });
+    } catch (error) {
+      toast({
+        title: 'Failed to save ancillary history',
+        description: error instanceof Error ? error.message : 'An unexpected error occurred.',
+        variant: 'destructive',
+      });
     } finally {
       setIsSubmitting(false);
     }
@@ -218,6 +321,27 @@ export function AncillaryHistoryPage() {
     if (!isPatient) return false;
     return isSensitiveField(fieldName) && !showSensitive;
   };
+
+  if (patientQuery.isLoading) {
+    return <div className="p-6 text-sm text-muted-foreground">Loading ancillary history...</div>;
+  }
+  if (patientQuery.isError || !patientQuery.data) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Unable to load ancillary history</CardTitle>
+          <CardDescription>
+            {patientQuery.error instanceof Error
+              ? patientQuery.error.message
+              : 'Patient information is unavailable.'}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button variant="outline" onClick={() => navigate(-1)}>Back</Button>
+        </CardContent>
+      </Card>
+    );
+  }
   
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -232,6 +356,14 @@ export function AncillaryHistoryPage() {
           <p className="text-muted-foreground">Personal, family, and past medical history</p>
         </div>
         <div className="flex items-center gap-2">
+          {patientId && !isPatient && (
+            <Button asChild type="button" variant="outline" size="sm">
+              <Link to={`/patients/${patientId}/registration-ancillary/print`}>
+                <Printer className="mr-2 h-4 w-4" />
+                Print Forms
+              </Link>
+            </Button>
+          )}
           {isPatient && (
             <Button type="button" variant="outline" size="sm" onClick={() => setShowSensitive(!showSensitive)}>
               {showSensitive ? <EyeOff className="mr-2 h-4 w-4" /> : <Eye className="mr-2 h-4 w-4" />}
@@ -286,10 +418,36 @@ export function AncillaryHistoryPage() {
                       max={new Date().toISOString().split('T')[0]}
                       {...register('personalSocial.oralHealth.lastDentistVisit')}
                     />
-                    <Input
-                      label="Procedures in Last 6 Months"
-                      {...register('personalSocial.oralHealth.proceduresLast6Months')}
-                    />
+                    <div className="space-y-2">
+                      <p className="text-sm font-medium">Received any of the following in the last 6 months</p>
+                      {([
+                        { key: 'oralProphylaxis', label: 'Oral prophylaxis' },
+                        { key: 'cariesControlSdf', label: 'Caries control (SDF)' },
+                        { key: 'fillingsResinGi', label: 'Fillings (resin / GI)' },
+                        { key: 'none', label: 'None of the above' },
+                      ] as const).map((item) => (
+                        <Checkbox
+                          key={item.key}
+                          label={item.label}
+                          checked={watch(`personalSocial.oralHealth.procedures.${item.key}`) || false}
+                          onCheckedChange={(checked) => {
+                            const selected = checked === true;
+                            setValue(`personalSocial.oralHealth.procedures.${item.key}`, selected);
+                            if (selected && item.key === 'none') {
+                              setValue('personalSocial.oralHealth.procedures.oralProphylaxis', false);
+                              setValue('personalSocial.oralHealth.procedures.cariesControlSdf', false);
+                              setValue('personalSocial.oralHealth.procedures.fillingsResinGi', false);
+                            } else if (selected) {
+                              setValue('personalSocial.oralHealth.procedures.none', false);
+                            }
+                          }}
+                        />
+                      ))}
+                      <Input
+                        label="Other procedure (specify)"
+                        {...register('personalSocial.oralHealth.proceduresLast6Months')}
+                      />
+                    </div>
                   </div>
                 </div>
                 
@@ -300,27 +458,27 @@ export function AncillaryHistoryPage() {
                     <Checkbox
                       label="High Sugar"
                       checked={watch('personalSocial.dietaryIntake.highSugar') || false}
-                      onCheckedChange={(checked) => setValue('personalSocial.dietaryIntake.highSugar', checked)}
+                      onCheckedChange={(checked) => setValue('personalSocial.dietaryIntake.highSugar', checked === true)}
                     />
                     <Checkbox
                       label="High Fat"
                       checked={watch('personalSocial.dietaryIntake.highFat') || false}
-                      onCheckedChange={(checked) => setValue('personalSocial.dietaryIntake.highFat', checked)}
+                      onCheckedChange={(checked) => setValue('personalSocial.dietaryIntake.highFat', checked === true)}
                     />
                     <Checkbox
                       label="High Salt"
                       checked={watch('personalSocial.dietaryIntake.highSalt') || false}
-                      onCheckedChange={(checked) => setValue('personalSocial.dietaryIntake.highSalt', checked)}
+                      onCheckedChange={(checked) => setValue('personalSocial.dietaryIntake.highSalt', checked === true)}
                     />
                     <Checkbox
                       label="Low Fiber"
                       checked={watch('personalSocial.dietaryIntake.lowFiber') || false}
-                      onCheckedChange={(checked) => setValue('personalSocial.dietaryIntake.lowFiber', checked)}
+                      onCheckedChange={(checked) => setValue('personalSocial.dietaryIntake.lowFiber', checked === true)}
                     />
                     <Checkbox
                       label="Balanced Diet (Pinggang Pinoy)"
-                      checked={watch('personalSocial.dietaryIntake.balancedDiet') || true}
-                      onCheckedChange={(checked) => setValue('personalSocial.dietaryIntake.balancedDiet', checked)}
+                      checked={watch('personalSocial.dietaryIntake.balancedDiet') ?? false}
+                      onCheckedChange={(checked) => setValue('personalSocial.dietaryIntake.balancedDiet', checked === true)}
                     />
                   </div>
                 </div>
@@ -344,7 +502,7 @@ export function AncillaryHistoryPage() {
                   <Checkbox
                     label="Vape User"
                     checked={watch('personalSocial.smoking.vapeUser') || false}
-                    onCheckedChange={(checked) => setValue('personalSocial.smoking.vapeUser', checked)}
+                    onCheckedChange={(checked) => setValue('personalSocial.smoking.vapeUser', checked === true)}
                   />
                 </div>
                 
@@ -411,17 +569,17 @@ export function AncillaryHistoryPage() {
                         <Checkbox
                           label="History of IPV / Gender-based Violence"
                           checked={watch('personalSocial.mentalHealthTrauma.historyIpv') || false}
-                          onCheckedChange={(checked) => setValue('personalSocial.mentalHealthTrauma.historyIpv', checked)}
+                          onCheckedChange={(checked) => setValue('personalSocial.mentalHealthTrauma.historyIpv', checked === true)}
                         />
                         <Checkbox
                           label="Current IPV"
                           checked={watch('personalSocial.mentalHealthTrauma.currentIpv') || false}
-                          onCheckedChange={(checked) => setValue('personalSocial.mentalHealthTrauma.currentIpv', checked)}
+                          onCheckedChange={(checked) => setValue('personalSocial.mentalHealthTrauma.currentIpv', checked === true)}
                         />
                         <Checkbox
                           label="History of Psychological or Mood Disturbance"
                           checked={watch('personalSocial.mentalHealthTrauma.historyPsychologicalDisturbance') || false}
-                          onCheckedChange={(checked) => setValue('personalSocial.mentalHealthTrauma.historyPsychologicalDisturbance', checked)}
+                          onCheckedChange={(checked) => setValue('personalSocial.mentalHealthTrauma.historyPsychologicalDisturbance', checked === true)}
                         />
                       </div>
                       <Textarea
@@ -448,7 +606,7 @@ export function AncillaryHistoryPage() {
                   <Checkbox
                     label="History of birth defects in family"
                     checked={watch('familyHistory.birthDefects') || false}
-                    onCheckedChange={(checked) => setValue('familyHistory.birthDefects', checked)}
+                    onCheckedChange={(checked) => setValue('familyHistory.birthDefects', checked === true)}
                   />
                   {watch('familyHistory.birthDefects') && (
                     <Textarea
@@ -465,12 +623,12 @@ export function AncillaryHistoryPage() {
                     <Checkbox
                       label="Tuberculosis (TB)"
                       checked={watch('familyHistory.infectiousContacts.tb') || false}
-                      onCheckedChange={(checked) => setValue('familyHistory.infectiousContacts.tb', checked)}
+                      onCheckedChange={(checked) => setValue('familyHistory.infectiousContacts.tb', checked === true)}
                     />
                     <Checkbox
                       label="Leprosy"
                       checked={watch('familyHistory.infectiousContacts.leprosy') || false}
-                      onCheckedChange={(checked) => setValue('familyHistory.infectiousContacts.leprosy', checked)}
+                      onCheckedChange={(checked) => setValue('familyHistory.infectiousContacts.leprosy', checked === true)}
                     />
                     <Input
                       label="Others (specify)"
@@ -482,22 +640,29 @@ export function AncillaryHistoryPage() {
                 <div className="p-4 bg-gray-50 rounded-lg">
                   <h4 className="font-medium mb-3">Conditions Among First-Degree Relatives</h4>
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    {[
+                    {([
                       { key: 'hypertension', label: 'Hypertension' },
                       { key: 'stroke', label: 'Stroke' },
                       { key: 'heartDisease', label: 'Heart Disease' },
                       { key: 'highCholesterol', label: 'High Cholesterol' },
-                      { key: 'earlyHeartAttack', label: 'Early Heart Attack (<55 M, <65 F)' },
+                      { key: 'earlyHeartAttack', label: 'Heart attack (<55 M, <60 F)' },
                       { key: 'diabetes', label: 'Diabetes' },
                       { key: 'mentalNeurologicalSubstance', label: 'Mental/Neurological/Substance Use' },
                       { key: 'cancer', label: 'Cancer' },
-                    ].map((item) => (
-                      <Checkbox
-                        key={item.key}
-                        label={item.label}
-                        checked={watch(`familyHistory.conditions.${item.key}`) || false}
-                        onCheckedChange={(checked) => setValue(`familyHistory.conditions.${item.key}`, checked)}
-                      />
+                    ] as const).map((item) => (
+                      <div key={item.key}>
+                        <Checkbox
+                          label={item.label}
+                          checked={watch(`familyHistory.conditions.${item.key}`) || false}
+                          onCheckedChange={(checked) => setValue(`familyHistory.conditions.${item.key}`, checked === true)}
+                        />
+                        {item.key === 'cancer' && watch('familyHistory.conditions.cancer') && (
+                          <Input
+                            label="Cancer, specify"
+                            {...register('familyHistory.conditions.cancerDetails')}
+                          />
+                        )}
+                      </div>
                     ))}
                   </div>
                 </div>
@@ -519,7 +684,7 @@ export function AncillaryHistoryPage() {
                       <div className="flex items-start gap-2">
                         <Checkbox
                           checked={watch(`pastMedicalHistory.${key}.hasCondition`) || false}
-                          onCheckedChange={(checked) => setValue(`pastMedicalHistory.${key}.hasCondition`, checked)}
+                          onCheckedChange={(checked) => setValue(`pastMedicalHistory.${key}.hasCondition`, checked === true)}
                         />
                         <label className="font-medium cursor-pointer flex-1">{condition.condition}</label>
                       </div>
@@ -551,7 +716,3 @@ export function AncillaryHistoryPage() {
     </div>
   );
 }
-
-// Need to import cn
-import { cn } from '../../lib/utils';
-import { useState } from 'react';

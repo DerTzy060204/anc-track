@@ -119,6 +119,12 @@ export interface Patient {
 export interface OralHealth {
   lastDentistVisit?: string;
   proceduresLast6Months?: string;
+  procedures?: {
+    oralProphylaxis: boolean;
+    cariesControlSdf: boolean;
+    fillingsResinGi: boolean;
+    none: boolean;
+  };
 }
 
 export interface DietaryIntake {
@@ -185,6 +191,7 @@ export interface FamilyHistory {
     diabetes: boolean;
     mentalNeurologicalSubstance: boolean;
     cancer: boolean;
+    cancerDetails?: string;
   };
 }
 
@@ -278,17 +285,20 @@ export interface ContraceptiveHistory {
   wantsToStartAfterBirth?: boolean;
   doesNotWantContraceptive?: boolean;
   withContraceptiveUse: boolean;
-  methods?: {
-    pills: boolean;
-    implants: boolean;
-    injectables: boolean;
-    iud: boolean;
-    condoms: boolean;
-    tubalLigation: boolean;
-    vasectomy: boolean;
-    others: boolean;
-    othersDetails?: string;
-  };
+  preferredMethods?: ContraceptiveMethods;
+  methods?: ContraceptiveMethods;
+}
+
+export interface ContraceptiveMethods {
+  pills: boolean;
+  implants: boolean;
+  injectables: boolean;
+  iud: boolean;
+  condoms: boolean;
+  tubalLigation: boolean;
+  vasectomy: boolean;
+  others: boolean;
+  othersDetails?: string;
 }
 
 export interface OBGyneHistory {
