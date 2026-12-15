@@ -20,7 +20,7 @@ import { DEFAULT_SCREENING_RULES } from '../../constants';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import type { ScreeningRule } from '../../types';
+import type { ScreeningRule, VisitNumber } from '../../types';
 
 const ruleSchema = z.object({
   id: z.string(),
@@ -29,18 +29,19 @@ const ruleSchema = z.object({
   category: z.enum(['to_all_services', 'to_all_tests', 'context_specific', 'targeted']),
   trigger: z.object({
     type: z.enum(['always', 'trimester', 'risk_factor', 'ros', 'pe_finding', 'lab_result', 'age', 'custom']),
-    condition: z.record(z.unknown()),
+    condition: z.record(z.string(), z.unknown()),
   }),
   action: z.object({
     type: z.enum(['recommend_lab', 'recommend_referral', 'recommend_medication', 'recommend_counseling', 'alert_doctor']),
-    details: z.record(z.unknown()),
+    details: z.record(z.string(), z.unknown()),
   }),
   priority: z.enum(['routine', 'urgent', 'critical']),
-  applicableVisits: z.array(z.number().min(1).max(8)).optional(),
+  applicableVisits: z.array(z.number().int().min(1).max(8)).optional(),
   editableByAdmin: z.boolean(),
 });
 
 type RuleFormData = z.infer<typeof ruleSchema>;
+type RuleFormInput = z.input<typeof ruleSchema>;
 
 const CATEGORY_LABELS: Record<string, string> = {
   to_all_services: 'To All - Services',
@@ -73,7 +74,7 @@ export function ScreeningRulesPage() {
     setValue,
     watch,
     formState: { errors },
-  } = useForm<RuleFormData>({
+  } = useForm<RuleFormInput, unknown, RuleFormData>({
     resolver: zodResolver(ruleSchema),
     defaultValues: {
       id: `rule_${Date.now()}`,
@@ -167,10 +168,14 @@ export function ScreeningRulesPage() {
   };
   
   const onSubmit = (data: RuleFormData) => {
+    const ruleData: ScreeningRule = {
+      ...data,
+      applicableVisits: data.applicableVisits?.map((visit) => visit as VisitNumber),
+    };
     if (editingRule) {
-      updateMutation.mutate(data);
+      updateMutation.mutate(ruleData);
     } else {
-      createMutation.mutate(data);
+      createMutation.mutate(ruleData);
     }
   };
   
@@ -403,14 +408,14 @@ export function ScreeningRulesPage() {
               <div className="sm:col-span-2">
                 <label className="block text-sm font-medium mb-1">Applicable Visits (optional)</label>
                 <div className="flex flex-wrap gap-2">
-                  {[1,2,3,4,5,6,7,8].map((v) => (
+                  {([1, 2, 3, 4, 5, 6, 7, 8] as const).map((v) => (
                     <Checkbox
                       key={v}
                       label={`V${v}`}
                       checked={watch('applicableVisits')?.includes(v) || false}
                       onCheckedChange={(checked) => {
                         const current = watch('applicableVisits') || [];
-                        setValue('applicableVisits', checked ? [...current, v] : current.filter((x: number) => x !== v));
+                        setValue('applicableVisits', checked === true ? [...current, v] : current.filter((x) => x !== v));
                       }}
                     />
                   ))}
@@ -421,7 +426,7 @@ export function ScreeningRulesPage() {
             <div className="flex items-center gap-2">
               <Checkbox
                 checked={watch('editableByAdmin')}
-                onCheckedChange={(checked) => setValue('editableByAdmin', checked)}
+                onCheckedChange={(checked) => setValue('editableByAdmin', checked === true)}
               />
               <Label>Editable by Admin</Label>
             </div>

@@ -88,7 +88,7 @@ const personInfoSchema = z.object({
 
 const spousePartnerSchema = personInfoSchema.extend({
   relationshipToPatient: z.enum(['spouse', 'partner', 'parent', 'guardian', 'legal_representative']),
-}).partial();
+});
 
 const registrationSchema = z.object({
   info: personInfoSchema,
@@ -301,9 +301,12 @@ export function PatientRegistrationPage() {
     { name: 'city', label: 'City/Municipality' },
     { name: 'province', label: 'Province' },
     { name: 'zipCode', label: 'ZIP Code' },
-  ];
+  ] as const;
 
-  const renderAddressFields = (prefix: string, label: string) => (
+  const renderAddressFields = (
+    prefix: 'info.currentAddress' | 'info.permanentAddress' | 'spousePartner.currentAddress' | 'spousePartner.permanentAddress',
+    label: string,
+  ) => (
     <div className="space-y-4">
       <h4 className="font-medium text-neutral-700">{label}</h4>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

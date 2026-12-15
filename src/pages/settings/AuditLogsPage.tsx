@@ -2,16 +2,15 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Search, Filter, Download, Calendar, User, Eye, FileText, Clock } from 'lucide-react';
+import { Search, Filter, Download, User, FileText } from 'lucide-react';
 import { Button } from '../../components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
+import { Card, CardContent } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
 import { SelectField } from '../../components/ui/select';
 import { Badge } from '../../components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table';
-import { Separator } from '../../components/ui/separator';
 import { auditService } from '../../services/api';
-import { formatDate, formatShortDate } from '../../lib/utils';
+import { formatShortDate } from '../../lib/utils';
 import { cn } from '../../lib/utils';
 
 export function AuditLogsPage() {
@@ -40,11 +39,15 @@ export function AuditLogsPage() {
   const totalPages = data?.totalPages || 1;
   const total = data?.total || 0;
   
-  const actionColors: Record<string, string> = {
+  const actionColors: Record<string, 'success' | 'info' | 'warning' | 'destructive' | 'outline'> = {
     create: 'success',
     read: 'info',
+    view: 'info',
+    login: 'info',
+    logout: 'outline',
     update: 'warning',
     delete: 'destructive',
+    deactivate: 'destructive',
     print: 'outline',
     export: 'outline',
   };
@@ -211,7 +214,7 @@ export function AuditLogsPage() {
                           </Badge>
                         </TableCell>
                         <TableCell>{log.resourceType.replace('_', ' ')}</TableCell>
-                        <TableCell className="font-mono text-sm">{log.resourceId.slice(0, 12)}...</TableCell>
+                        <TableCell className="font-mono text-sm">{log.resourceId ? `${log.resourceId.slice(0, 12)}...` : '-'}</TableCell>
                         <TableCell className="text-sm text-muted-foreground">{log.fieldName || '-'}</TableCell>
                         <TableCell className="text-sm text-muted-foreground max-w-xs truncate">
                           {log.oldValue && log.newValue ? 

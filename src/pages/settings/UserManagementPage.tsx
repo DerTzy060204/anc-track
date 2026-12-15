@@ -2,24 +2,25 @@
 
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Search, Edit, Trash2, Shield, User, Mail, Lock, MoreHorizontal, Eye, UserCheck, UserX } from 'lucide-react';
+import { Plus, Search, Edit, User, MoreHorizontal, UserCheck, UserX } from 'lucide-react';
 import { Button } from '../../components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
+import { Card, CardContent } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
 import { SelectField } from '../../components/ui/select';
 import { Badge } from '../../components/ui/badge';
 import { Checkbox } from '../../components/ui/checkbox';
 import { Label } from '../../components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table';
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '../../components/ui/dropdown-menu';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from '../../components/ui/dialog';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '../../components/ui/dropdown-menu';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../../components/ui/dialog';
 import { userService } from '../../services/api';
+import { serverApi } from '../../services/serverApi';
 import { toast } from '../../hooks/use-toast';
 import { ROLE_METADATA } from '../../constants';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useAuthStore } from '../../store/authStore';
+import type { User as UserRecord } from '../../types';
 
 const userSchema = z.object({
   email: z.string().email('Invalid email'),
@@ -28,8 +29,20 @@ const userSchema = z.object({
   facilityId: z.string().optional(),
   licenseNumber: z.string().optional(),
   ptrNumber: z.string().optional(),
-  password: z.string().min(6, 'Password must be at least 6 characters').optional().or(z.literal('')),
+  patientId: z.string().optional(),
+  password: z.string()
+    .min(12, 'Password must be at least 12 characters.')
+    .regex(/[a-z]/, 'Include a lowercase letter.')
+    .regex(/[A-Z]/, 'Include an uppercase letter.')
+    .regex(/[0-9]/, 'Include a number.')
+    .regex(/[^A-Za-z0-9]/, 'Include a symbol.')
+    .optional()
+    .or(z.literal('')),
   isActive: z.boolean(),
+}).superRefine((value, context) => {
+  if (value.role === 'patient' && !value.patientId) {
+    context.addIssue({ code: 'custom', message: 'Select the patient record to link.', path: ['patientId'] });
+  }
 });
 
 type UserFormData = z.infer<typeof userSchema>;
@@ -46,9 +59,8 @@ export function UserManagementPage() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [editingUser, setEditingUser] = useState<any>(null);
+  const [editingUser, setEditingUser] = useState<UserRecord | null>(null);
   const queryClient = useQueryClient();
-  const { user: currentUser } = useAuthStore();
   
   const { data, isLoading } = useQuery({
     queryKey: ['users', 'list', search, page],
@@ -71,24 +83,52 @@ export function UserManagementPage() {
       facilityId: '',
       licenseNumber: '',
       ptrNumber: '',
+      patientId: '',
       password: '',
       isActive: true,
     },
   });
+
+  const patientRoleSelected = watch('role') === 'patient';
+  const { data: patientOptionsResponse } = useQuery({
+    queryKey: ['users', 'patient-options'],
+    queryFn: () => serverApi.request<{
+      data: Array<{ id: string; patientNumber: string; firstName: string; surname: string; linkedUserId: string | null }>;
+    }>('/patients'),
+    enabled: isDialogOpen && patientRoleSelected,
+  });
+  const patientOptions = (patientOptionsResponse?.data ?? [])
+    .filter((patient) => !patient.linkedUserId || patient.id === editingUser?.patientId)
+    .map((patient) => ({
+      value: patient.id,
+      label: `${patient.patientNumber} — ${patient.firstName} ${patient.surname}`,
+    }));
   
   const createMutation = useMutation({
-    mutationFn: (data: UserFormData) => userService.create(data),
+    mutationFn: (data: UserFormData & { password: string }) => userService.create(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] });
       setIsDialogOpen(false);
       reset();
       toast({ title: 'User created successfully' });
     },
-    onError: () => toast({ title: 'Failed to create user', variant: 'destructive' }),
+    onError: (error) => toast({
+      title: 'Failed to create user',
+      description: error instanceof Error ? error.message : 'Please try again.',
+      variant: 'destructive',
+    }),
   });
   
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: Partial<UserFormData> }) => userService.update(id, data),
+    mutationFn: ({ id, data }: {
+      id: string;
+      data: Omit<Partial<UserFormData>, 'facilityId' | 'licenseNumber' | 'ptrNumber' | 'patientId'> & {
+        facilityId?: string | null;
+        licenseNumber?: string | null;
+        ptrNumber?: string | null;
+        patientId?: string | null;
+      };
+    }) => userService.update(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] });
       setIsDialogOpen(false);
@@ -96,21 +136,34 @@ export function UserManagementPage() {
       reset();
       toast({ title: 'User updated successfully' });
     },
-    onError: () => toast({ title: 'Failed to update user', variant: 'destructive' }),
+    onError: (error) => toast({
+      title: 'Failed to update user',
+      description: error instanceof Error ? error.message : 'Please try again.',
+      variant: 'destructive',
+    }),
   });
   
   const deleteMutation = useMutation({
     mutationFn: (id: string) => userService.delete(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] });
-      toast({ title: 'User deleted successfully' });
+      toast({ title: 'User deactivated successfully' });
     },
-    onError: () => toast({ title: 'Failed to delete user', variant: 'destructive' }),
+    onError: (error) => toast({
+      title: 'Failed to deactivate user',
+      description: error instanceof Error ? error.message : 'Please try again.',
+      variant: 'destructive',
+    }),
   });
   
   const toggleActiveMutation = useMutation({
     mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) => userService.update(id, { isActive }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['users'] }),
+    onError: (error) => toast({
+      title: 'Unable to update account status',
+      description: error instanceof Error ? error.message : 'Please try again.',
+      variant: 'destructive',
+    }),
   });
   
   const users = data?.data || [];
@@ -126,13 +179,14 @@ export function UserManagementPage() {
       facilityId: '',
       licenseNumber: '',
       ptrNumber: '',
+      patientId: '',
       password: '',
       isActive: true,
     });
     setIsDialogOpen(true);
   };
   
-  const openEditDialog = (user: any) => {
+  const openEditDialog = (user: UserRecord) => {
     setEditingUser(user);
     reset({
       email: user.email,
@@ -141,6 +195,7 @@ export function UserManagementPage() {
       facilityId: user.facilityId || '',
       licenseNumber: user.licenseNumber || '',
       ptrNumber: user.ptrNumber || '',
+      patientId: user.patientId || '',
       password: '',
       isActive: user.isActive,
     });
@@ -148,15 +203,34 @@ export function UserManagementPage() {
   };
   
   const onSubmit = (data: UserFormData) => {
-    const submitData = { ...data };
+    const submitData = {
+      ...data,
+      facilityId: data.facilityId?.trim() || undefined,
+      licenseNumber: data.licenseNumber?.trim() || undefined,
+      ptrNumber: data.ptrNumber?.trim() || undefined,
+      patientId: data.patientId || undefined,
+    };
     if (!submitData.password) {
       delete submitData.password;
     }
     
     if (editingUser) {
-      updateMutation.mutate({ id: editingUser.id, data: submitData });
+      updateMutation.mutate({
+        id: editingUser.id,
+        data: {
+          ...submitData,
+          facilityId: data.facilityId?.trim() || null,
+          licenseNumber: data.licenseNumber?.trim() || null,
+          ptrNumber: data.ptrNumber?.trim() || null,
+          patientId: data.role === 'patient' ? data.patientId || null : null,
+        },
+      });
     } else {
-      createMutation.mutate(submitData);
+      if (!submitData.password) {
+        toast({ title: 'Temporary password is required', variant: 'destructive' });
+        return;
+      }
+      createMutation.mutate({ ...submitData, password: submitData.password });
     }
   };
   
@@ -257,28 +331,19 @@ export function UserManagementPage() {
                                 <Edit className="mr-2 h-4 w-4" />
                                 Edit
                               </DropdownMenuItem>
-                              <DropdownMenuItem onClick={() => toggleActiveMutation.mutate({ id: user.id, isActive: !user.isActive })}>
-                                {user.isActive ? (
-                                  <>
-                                    <UserX className="mr-2 h-4 w-4" />
-                                    Deactivate
-                                  </>
-                                ) : (
-                                  <>
-                                    <UserCheck className="mr-2 h-4 w-4" />
-                                    Activate
-                                  </>
-                                )}
-                              </DropdownMenuItem>
-                              <DropdownMenuSeparator />
-                              <DropdownMenuItem className="text-destructive" onClick={() => {
-                                if (confirm(`Delete user ${user.name}?`)) {
-                                  deleteMutation.mutate(user.id);
-                                }
-                              }}>
-                                <Trash2 className="mr-2 h-4 w-4" />
-                                Delete
-                              </DropdownMenuItem>
+                              {user.isActive ? (
+                                <DropdownMenuItem className="text-destructive" onClick={() => {
+                                  if (confirm(`Deactivate user ${user.name}?`)) deleteMutation.mutate(user.id);
+                                }}>
+                                  <UserX className="mr-2 h-4 w-4" />
+                                  Deactivate
+                                </DropdownMenuItem>
+                              ) : (
+                                <DropdownMenuItem onClick={() => toggleActiveMutation.mutate({ id: user.id, isActive: true })}>
+                                  <UserCheck className="mr-2 h-4 w-4" />
+                                  Activate
+                                </DropdownMenuItem>
+                              )}
                             </DropdownMenuContent>
                           </DropdownMenu>
                         </TableCell>
@@ -336,16 +401,21 @@ export function UserManagementPage() {
               options={ROLE_OPTIONS}
               {...register('role')}
               error={errors.role?.message}
-              onValueChange={(value) => {
-                setValue('role', value);
-                // Show/hide doctor fields based on role
-              }}
             />
             {(watch('role') === 'doctor' || editingUser?.role === 'doctor') && (
               <div className="grid gap-4 sm:grid-cols-2">
                 <Input label="License Number" {...register('licenseNumber')} placeholder="MD-12345" />
                 <Input label="PTR Number" {...register('ptrNumber')} placeholder="PTR-2024-001" />
               </div>
+            )}
+            {patientRoleSelected && (
+              <SelectField
+                label="Linked patient record *"
+                placeholder="Select a patient"
+                options={patientOptions}
+                {...register('patientId')}
+                error={errors.patientId?.message}
+              />
             )}
             <Input label="Facility ID" {...register('facilityId')} placeholder="Optional" />
             {!editingUser && (
@@ -366,7 +436,7 @@ export function UserManagementPage() {
             <div className="flex items-center gap-2">
               <Checkbox
                 checked={watch('isActive')}
-                onCheckedChange={(checked) => setValue('isActive', checked)}
+                onCheckedChange={(checked) => setValue('isActive', checked === true)}
               />
               <Label>Active</Label>
             </div>

@@ -1,0 +1,345 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Facility {
+  id              String   @id @default(cuid())
+  name            String
+  code            String   @unique
+  address         String?
+  city            String?
+  province        String?
+  zipCode         String?
+  contactNumber   String?
+  email           String?
+  level           String?
+  philHealthStatus String?
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  users           User[]
+  patients        Patient[]
+}
+
+model User {
+  id                    String         @id @default(cuid())
+  email                 String         @unique
+  name                  String
+  passwordHash          String
+  role                  String
+  facilityId            String?
+  licenseNumber         String?
+  ptrNumber             String?
+  avatar                String?
+  isActive              Boolean        @default(true)
+  mustChangePassword    Boolean        @default(false)
+  lastLoginAt           DateTime?
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+  facility              Facility?      @relation(fields: [facilityId], references: [id], onDelete: SetNull)
+  patientProfile        Patient?       @relation("PatientAccount")
+  sessions              Session[]
+  auditLogs             AuditLog[]
+  notifications         Notification[]
+  createdPatients       Patient[]      @relation("PatientCreator")
+  visitsRecorded        ANCVisit[]     @relation("VisitRecorder")
+  visitsSeen            ANCVisit[]     @relation("VisitHcw")
+  visitsEndorsed        ANCVisit[]     @relation("VisitEndorser")
+  settingsUpdated       Setting[]      @relation("SettingUpdater")
+
+  @@index([facilityId])
+  @@index([role, isActive])
+}
+
+model Session {
+  id                String    @id @default(cuid())
+  userId            String
+  refreshTokenHash  String    @unique
+  expiresAt         DateTime
+  revokedAt         DateTime?
+  lastActivityAt    DateTime  @default(now())
+  createdAt         DateTime  @default(now())
+  userAgent         String?
+  ipAddress         String?
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model Patient {
+  id                 String          @id @default(cuid())
+  patientNumber      String          @unique
+  firstName          String
+  surname            String
+  contactNumber      String?
+  birthday           DateTime
+  info               Json
+  consentGivenAt     DateTime?
+  consentVersion     String?
+  linkedUserId       String?         @unique
+  facilityId         String?
+  createdById        String?
+  deletedAt          DateTime?
+  version            Int             @default(1)
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  linkedUser         User?           @relation("PatientAccount", fields: [linkedUserId], references: [id], onDelete: SetNull)
+  facility           Facility?       @relation(fields: [facilityId], references: [id], onDelete: SetNull)
+  createdBy          User?           @relation("PatientCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  spouseGuardian     SpouseGuardian?
+  obGyneHistory      ObGyneHistory?
+  ancillaryHistory   AncillaryHistory?
+  visits             ANCVisit[]
+  labResults         LabResult[]
+  birthPlan          BirthPlan?
+  notifications     Notification[]
+
+  @@index([surname, firstName])
+  @@index([contactNumber])
+  @@index([deletedAt])
+}
+
+model SpouseGuardian {
+  id                String   @id @default(cuid())
+  patientId         String   @unique
+  relationshipType  String
+  data              Json
+  patient           Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+}
+
+model ObGyneHistory {
+  id                String                  @id @default(cuid())
+  patientId         String                  @unique
+  data              Json
+  patient           Patient                 @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  obstetricEntries  ObstetricHistoryEntry[]
+  updatedAt         DateTime                @updatedAt
+}
+
+model ObstetricHistoryEntry {
+  id                    String         @id @default(cuid())
+  obGyneHistoryId       String
+  gravidaNumber         Int
+  year                  Int?
+  placeOfDelivery       String?
+  typeOfDelivery        String?
+  birthAttendant        String?
+  birthWeight           Float?
+  complicationsDetails  String?
+  data                  Json?
+  history               ObGyneHistory @relation(fields: [obGyneHistoryId], references: [id], onDelete: Cascade)
+
+  @@unique([obGyneHistoryId, gravidaNumber])
+}
+
+model AncillaryHistory {
+  id                    String   @id @default(cuid())
+  patientId             String   @unique
+  personalSocial        Json
+  familyHistory         Json
+  pastMedicalHistory    Json
+  patient               Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  updatedAt             DateTime @updatedAt
+}
+
+model ANCVisit {
+  id                   String             @id @default(cuid())
+  patientId            String
+  visitNumber          Int
+  dateOfConsult        DateTime
+  aogByLmp             Float
+  aogByUtz             Float?
+  status               String             @default("draft")
+  recordedById         String?
+  seenByHcwId          String?
+  endorsedByDoctorId   String?
+  seenByHcw            Json?
+  endorsement          Json?
+  version              Int                @default(1)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+  patient              Patient            @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  recordedBy           User?              @relation("VisitRecorder", fields: [recordedById], references: [id], onDelete: SetNull)
+  seenBy                User?              @relation("VisitHcw", fields: [seenByHcwId], references: [id], onDelete: SetNull)
+  endorsedBy            User?              @relation("VisitEndorser", fields: [endorsedByDoctorId], references: [id], onDelete: SetNull)
+  vitals                VisitVitals?
+  anthropometrics       Anthropometrics?
+  warningSigns          WarningSigns?
+  reviewOfSystems       ReviewOfSystems?
+  abdominalExam         AbdominalExam?
+  physicalExam          PhysicalExam?
+  diagnosis             Diagnosis?
+  plans                 PlanReferral[]
+  labResults            LabResult[]
+  notifications         Notification[]
+
+  @@unique([patientId, visitNumber])
+  @@index([dateOfConsult])
+  @@index([status])
+}
+
+model VisitVitals {
+  id          String   @id @default(cuid())
+  visitId     String   @unique
+  data        Json
+  visit       ANCVisit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+}
+
+model Anthropometrics {
+  id                   String   @id @default(cuid())
+  visitId              String   @unique
+  height               Float?
+  prePregnancyWeight   Float?
+  currentWeight        Float?
+  bmi                  Float?
+  data                 Json?
+  visit                ANCVisit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+}
+
+model WarningSigns {
+  id        String   @id @default(cuid())
+  visitId   String   @unique
+  data      Json
+  visit     ANCVisit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+}
+
+model ReviewOfSystems {
+  id        String   @id @default(cuid())
+  visitId   String   @unique
+  data      Json
+  visit     ANCVisit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+}
+
+model AbdominalExam {
+  id        String   @id @default(cuid())
+  visitId   String   @unique
+  data      Json
+  visit     ANCVisit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+}
+
+model PhysicalExam {
+  id        String   @id @default(cuid())
+  visitId   String   @unique
+  data      Json
+  visit     ANCVisit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+}
+
+model Diagnosis {
+  id              String   @id @default(cuid())
+  visitId         String   @unique
+  riskLevel       String
+  diagnosis       String?
+  overrideReason  String?
+  data            Json?
+  visit            ANCVisit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+}
+
+model PlanReferral {
+  id          String   @id @default(cuid())
+  visitId     String
+  category    String
+  details     Json
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  visit       ANCVisit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+
+  @@index([visitId])
+}
+
+model LabResult {
+  id                String          @id @default(cuid())
+  patientId         String
+  visitId           String?
+  visitNumber       Int
+  testType          String
+  testName          String
+  value             String?
+  unit              String?
+  referenceRange    String?
+  isAbnormal        Boolean         @default(false)
+  dateDone          DateTime?
+  notes             String?
+  performedById     String?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  patient           Patient         @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  visit             ANCVisit?       @relation(fields: [visitId], references: [id], onDelete: SetNull)
+  attachment        LabAttachment?
+
+  @@index([patientId, visitNumber])
+  @@index([testType, isAbnormal])
+}
+
+model LabAttachment {
+  id              String    @id @default(cuid())
+  labResultId     String    @unique
+  storageKey      String    @unique
+  originalName    String
+  mimeType        String
+  byteSize        Int
+  uploadedAt      DateTime  @default(now())
+  uploadedById    String?
+  labResult       LabResult @relation(fields: [labResultId], references: [id], onDelete: Cascade)
+}
+
+model BirthPlan {
+  id          String   @id @default(cuid())
+  patientId   String   @unique
+  data        Json
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  patient     Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id             String    @id @default(cuid())
+  recipientId    String
+  patientId      String?
+  visitId        String?
+  type           String
+  title          String
+  message        String
+  targetPath     String?
+  createdAt      DateTime  @default(now())
+  readAt         DateTime?
+  recipient      User      @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  patient        Patient?  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  visit          ANCVisit? @relation(fields: [visitId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, readAt, createdAt])
+}
+
+model AuditLog {
+  id            String   @id @default(cuid())
+  userId        String?
+  userName      String
+  userRole      String
+  action        String
+  resourceType  String
+  resourceId    String?
+  oldValue      Json?
+  newValue      Json?
+  ipAddress     String?
+  userAgent     String?
+  timestamp     DateTime @default(now())
+  user          User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([timestamp])
+  @@index([userId, timestamp])
+  @@index([resourceType, resourceId])
+}
+
+model Setting {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  value       Json
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+  updatedBy   User?    @relation("SettingUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+}

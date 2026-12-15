@@ -39,33 +39,36 @@ A comprehensive digital health record system that digitizes the Philippine **Ant
 ## 🚀 Quick Start
 
 ### Prerequisites
-- Node.js 18+
+- Node.js 20+
 - npm 9+
 
 ### Installation
 
-```bash
-# Navigate to project directory
-cd anc-track
+1. Install Node.js 20+ and npm.
+2. From `anc-track`, run `npm ci`.
+3. Copy `.env.example` to `.env`. Set a unique `JWT_ACCESS_SECRET` with at least 32 characters and replace all five `SEED_*_PASSWORD` placeholders with distinct passwords (at least 12 characters, including uppercase, lowercase, a number, and a symbol). The variable names are not the passwords.
+4. Apply the checked-in SQLite migration and seed the development database:
 
-# Install dependencies
-npm install
+   ```powershell
+   npm run db:migrate
+   npm run seed
+   ```
 
-# Start development server
-npm run dev
-```
+5. Start the Vite client and Express API with `npm run dev`. The client runs at `http://localhost:5173`; the API listens on `http://127.0.0.1:3001`.
 
-The app will be available at `http://localhost:5173`
+The default database URL is `file:./dev.db` (stored under `prisma/`). Keep `.env` and database files out of source control. Use distinct secrets and secure cookies for any non-local deployment.
 
-### Demo Accounts
+### Development Role Accounts
 
-| Role | Email | Password |
-|------|-------|----------|
-| Admin | admin@anc-track.gov.ph | password123 |
-| Doctor | doctor@anc-track.gov.ph | password123 |
-| Healthcare Worker | nurse@anc-track.gov.ph | password123 |
-| Lab Staff | lab@anc-track.gov.ph | password123 |
-| Patient | patient@anc-track.gov.ph | password123 |
+| Role | Seeded email | Password setting in `.env` |
+|------|--------------|------------------|
+| Admin | admin@anc-track.local | `SEED_ADMIN_PASSWORD` |
+| Doctor | doctor@anc-track.local | `SEED_DOCTOR_PASSWORD` |
+| Healthcare Worker | healthworker@anc-track.local | `SEED_HCW_PASSWORD` |
+| Lab Staff | lab@anc-track.local | `SEED_LAB_PASSWORD` |
+| Patient | patient@anc-track.local | `SEED_PATIENT_PASSWORD` |
+
+Use the actual value assigned to the listed setting when signing in; for example, the Admin password is the value to the right of `SEED_ADMIN_PASSWORD=` in `.env`, not the text `SEED_ADMIN_PASSWORD`. The example values in `.env.example` are intentionally rejected until replaced. The seed command hashes the configured passwords and marks each account for a password change at first sign-in. Seed users and three sample patient records are created only by `npm run seed`; no browser-side demo accounts are created.
 
 ## 📁 Project Structure
 
@@ -83,9 +86,10 @@ src/
 │   ├── visits/       # ANC visits & clinical sections
 │   └── settings/     # Admin settings
 ├── services/
-│   └── api.ts        # Mock API layer (localStorage)
+│   ├── api.ts        # Clinical services (migration in progress)
+│   └── serverApi.ts  # Authenticated HTTP client
 ├── store/
-│   └── authStore.ts  # Zustand auth state
+│   └── authStore.ts  # In-memory authenticated user state
 ├── hooks/            # Custom React hooks
 ├── lib/
 │   ├── utils.ts      # Utility functions
@@ -93,27 +97,35 @@ src/
 ├── types/
 │   └── index.ts      # TypeScript type definitions
 └── constants/
-    └── index.ts      # Configuration & permission matrix
+    └── index.ts      # UI configuration
+server/
+└── src/              # Express API, authentication, RBAC, routes
+shared/
+└── permissions.ts    # Shared frontend/server permission policy
+prisma/               # SQLite schema, migrations, and seed script
 ```
 
 ## 🔧 Tech Stack
 
-- **Frontend**: React 18 + TypeScript + Vite
-- **Routing**: React Router v6 (protected routes)
+- **Frontend**: React + TypeScript + Vite
+- **API**: Express + TypeScript
+- **Database**: Prisma + SQLite
+- **Routing**: React Router (protected routes)
 - **Styling**: Tailwind CSS + shadcn/ui components
 - **Forms**: React Hook Form + Zod validation
 - **State**: Zustand (auth) + TanStack Query (server state)
 - **Charts**: Recharts
-- **Mock Backend**: localStorage + service layer
+- **Authentication**: bcrypt, short-lived JWT access tokens, rotating HttpOnly refresh sessions
 
 ## 📋 Test Checklist
 
 ### Authentication & RBAC
-- [ ] Login with all 5 demo accounts
+- [ ] Sign in with each seeded role account and change its initial password
 - [ ] Verify role-based redirects to correct dashboard
 - [ ] Test ProtectedRoute blocks unauthorized access
 - [ ] Verify component-level permission guards
-- [ ] Test session timeout (30 min)
+- [ ] Test server-side authorization and patient ownership checks
+- [ ] Test idle warning at 14 minutes and sign-out at 15 minutes
 
 ### Patient Registration
 - [ ] Create new patient with all required fields
@@ -181,37 +193,11 @@ src/
 - [ ] Screen reader labels
 - [ ] Color contrast ratios
 
-## 🔄 Backend Integration
+## API and permissions
 
-The mock API layer in `src/services/api.ts` can be replaced with a real backend:
+The Express API currently provides login/refresh/logout, forced password changes, user and facility administration, settings, audit-log queries/exports, and patient record reads. Clinical data CRUD is being moved from browser storage in subsequent gated phases. See [PERMISSIONS.md](./PERMISSIONS.md) for role boundaries and current coverage.
 
-```typescript
-// Replace localStorage calls with HTTP requests
-// Example:
-const API_BASE = '/api/v1';
-
-export const patientService = {
-  async getAll(params) {
-    const response = await fetch(`${API_BASE}/patients?${new URLSearchParams(params)}`);
-    return response.json();
-  },
-  // ...
-};
-```
-
-### Required Backend Endpoints
-- `POST /auth/login` - JWT authentication
-- `GET /patients` - Paginated patient list
-- `POST /patients` - Create patient
-- `GET /patients/:id` - Patient detail
-- `PUT /patients/:id` - Update patient
-- `GET /patients/:id/visits` - Patient visits
-- `POST /visits` - Create visit
-- `PUT /visits/:id` - Update visit
-- `GET /labs` - Lab results
-- `POST /labs` - Create lab result
-- `GET /audit-logs` - Audit logs
-- `GET /screening-rules` - Screening rules
+Useful commands: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, `npm run db:migrate`, and `npm run seed`.
 
 ## 📦 Build for Production
 

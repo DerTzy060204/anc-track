@@ -32,8 +32,18 @@ const profileSchema = z.object({
   confirmPassword: z.string().optional(),
 }).superRefine((data, context) => {
   if (!data.newPassword) return;
-  if (data.newPassword.length < 6) {
-    context.addIssue({ code: 'custom', message: 'Password must be at least 6 characters', path: ['newPassword'] });
+  if (
+    data.newPassword.length < 12 ||
+    !/[a-z]/.test(data.newPassword) ||
+    !/[A-Z]/.test(data.newPassword) ||
+    !/[0-9]/.test(data.newPassword) ||
+    !/[^A-Za-z0-9]/.test(data.newPassword)
+  ) {
+    context.addIssue({
+      code: 'custom',
+      message: 'Use 12+ characters with uppercase, lowercase, a number, and a symbol.',
+      path: ['newPassword'],
+    });
   }
   if (!data.currentPassword) {
     context.addIssue({ code: 'custom', message: 'Enter your current password', path: ['currentPassword'] });
@@ -142,7 +152,6 @@ export function ProfilePage() {
       const updates = {
         name: data.name.trim(),
         email: data.email.trim().toLowerCase(),
-        facilityId: data.facilityId?.trim() || undefined,
         licenseNumber: data.licenseNumber?.trim() || undefined,
         ptrNumber: data.ptrNumber?.trim() || undefined,
         avatar: avatarPreview || user.avatar,
@@ -253,6 +262,7 @@ export function ProfilePage() {
                     label="Facility ID"
                     {...registerProfile('facilityId')}
                     error={profileErrors.facilityId?.message}
+                    disabled
                   />
                 )}
                 <Separator />

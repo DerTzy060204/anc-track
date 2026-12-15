@@ -7,6 +7,7 @@ import { queryClient } from './lib/queryClient';
 import { Layout, AuthLayout } from './components/layout/Layout';
 import { ProtectedRoute, AdminRoute, DoctorRoute, HealthcareWorkerRoute, LabStaffRoute, PatientRoute } from './components/layout/ProtectedRoute';
 import { LoginPage } from './pages/auth/LoginPage';
+import { ChangePasswordPage } from './pages/auth/ChangePasswordPage';
 import { AdminDashboard } from './pages/dashboard/AdminDashboard';
 import { DoctorDashboard } from './pages/dashboard/DoctorDashboard';
 import { HealthcareWorkerDashboard } from './pages/dashboard/HealthcareWorkerDashboard';
@@ -34,30 +35,30 @@ import { UserManagementPage } from './pages/settings/UserManagementPage';
 import { AuditLogsPage } from './pages/settings/AuditLogsPage';
 import { ScreeningRulesPage } from './pages/settings/ScreeningRulesPage';
 import { ProfilePage } from './pages/settings/ProfilePage';
-import { initializeApp } from './services/api';
 import { useAuthStore } from './store/authStore';
 import { useEffect } from 'react';
 import { NotFoundPage } from './pages/error/NotFoundPage';
-
-// Initialize app on startup - wrapper component
-function AppInitializer() {
-  useEffect(() => {
-    initializeApp();
-  }, []);
-  return null;
-}
+import { SessionIdleGuard } from './components/layout/SessionIdleGuard';
 
 function AppRoutes() {
   const { initializeAuth } = useAuthStore();
   
   useEffect(() => {
-    initializeAuth();
+    try {
+      ['anc_track_users', 'anc_track_current_user', 'anc_track_session', 'anc-track-auth']
+        .forEach((key) => localStorage.removeItem(key));
+    } catch (error) {
+      console.error('Unable to clear an obsolete browser authentication store.', error);
+    } finally {
+      void initializeAuth();
+    }
   }, [initializeAuth]);
   
   return (
     <Routes>
       {/* Auth Routes */}
       <Route path="/login" element={<AuthLayout><LoginPage /></AuthLayout>} />
+      <Route path="/change-password" element={<ProtectedRoute><ChangePasswordPage /></ProtectedRoute>} />
       
       {/* Protected Routes with Layout */}
       <Route element={<Layout />}>
@@ -115,8 +116,8 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <AppInitializer />
         <AppRoutes />
+        <SessionIdleGuard />
         <Toaster />
       </BrowserRouter>
     </QueryClientProvider>

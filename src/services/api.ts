@@ -17,13 +17,13 @@ import type {
   ApiResponse,
 } from '../types';
 import { generateId } from '../lib/utils';
+import { authApi, serverApi } from './serverApi';
 
 // ============================================
 // STORAGE KEYS
 // ============================================
 
 const STORAGE_KEYS = {
-  USERS: 'anc_track_users',
   PATIENTS: 'anc_track_patients',
   VISITS: 'anc_track_visits',
   LABS: 'anc_track_labs',
@@ -32,8 +32,6 @@ const STORAGE_KEYS = {
   SCREENING_RULES: 'anc_track_screening_rules',
   SCREENING_SUGGESTIONS: 'anc_track_screening_suggestions',
   ANNEX_A_PLANS: 'anc_track_annex_a_plans',
-  CURRENT_USER: 'anc_track_current_user',
-  SESSION: 'anc_track_session',
 } as const;
 
 // ============================================
@@ -161,280 +159,57 @@ function createAuditLog(params: AuditLogParams): void {
 // USER SERVICE
 // ============================================
 
-type StoredUser = User & { password?: string };
-
-function withoutPassword(user: StoredUser): User {
-  const { password: _password, ...publicUser } = user;
-  return publicUser;
-}
-
 export const userService = {
   async getAll(params?: QueryParams): Promise<PaginatedResponse<User>> {
-    let users = getStorage<StoredUser>(STORAGE_KEYS.USERS);
-    
-    if (params?.search) {
-      const search = params.search.toLowerCase();
-      users = users.filter(u => 
-        u.name.toLowerCase().includes(search) ||
-        u.email.toLowerCase().includes(search) ||
-        u.role.includes(search)
-      );
-    }
-    
-    if (params?.sortBy) {
-      users.sort((a, b) => {
-        const aVal = a[params.sortBy as keyof User];
-        const bVal = b[params.sortBy as keyof User];
-        const order = params.sortOrder === 'desc' ? -1 : 1;
-        return aVal > bVal ? order : -order;
-      });
-    }
-    
-    const page = params?.page || 1;
-    const pageSize = params?.pageSize || 10;
-    const start = (page - 1) * pageSize;
-    const end = start + pageSize;
-    
-    return {
-      data: users.slice(start, end).map(withoutPassword),
-      total: users.length,
-      page,
-      pageSize,
-      totalPages: Math.ceil(users.length / pageSize),
-    };
+    const query = new URLSearchParams();
+    if (params?.page) query.set('page', String(params.page));
+    if (params?.pageSize) query.set('pageSize', String(params.pageSize));
+    if (params?.search) query.set('search', params.search);
+    const suffix = query.size ? `?${query.toString()}` : '';
+    return serverApi.request<PaginatedResponse<User>>(`/users${suffix}`);
   },
 
   async getById(id: string): Promise<ApiResponse<User>> {
-    const users = getStorage<StoredUser>(STORAGE_KEYS.USERS);
-    const user = users.find(u => u.id === id);
-    return { data: user ? withoutPassword(user) : null, error: user ? null : 'User not found', success: !!user };
+    const result = await serverApi.request<{ data: User }>(`/users/${encodeURIComponent(id)}`);
+    return { data: result.data, error: null, success: true };
   },
 
-  async create(data: Omit<User, 'id' | 'createdAt' | 'updatedAt'>): Promise<ApiResponse<User>> {
-    const users = getStorage<StoredUser>(STORAGE_KEYS.USERS);
-    const now = generateTimestamp();
-    const user: User = {
-      ...data,
-      id: generateId('user_'),
-      createdAt: now,
-      updatedAt: now,
-    };
-    users.push(user);
-    setStorage(STORAGE_KEYS.USERS, users);
-    
-    createAuditLog({
-      userId: user.id,
-      userName: user.name,
-      userRole: user.role,
-      action: 'create',
-      resourceType: 'user',
-      resourceId: user.id,
+  async create(data: Partial<User> & { password: string }): Promise<ApiResponse<User>> {
+    const result = await serverApi.request<{ data: User }>('/users', {
+      method: 'POST',
+      body: JSON.stringify(data),
     });
-    
-    return { data: withoutPassword(user), error: null, success: true };
+    return { data: result.data, error: null, success: true };
   },
 
-  async update(id: string, data: Partial<User>): Promise<ApiResponse<User>> {
-    const users = getStorage<StoredUser>(STORAGE_KEYS.USERS);
-    const index = users.findIndex(u => u.id === id);
-    if (index === -1) return { data: null, error: 'User not found', success: false };
-    
-    const oldUser = withoutPassword(users[index]);
-    const updated = { ...users[index], ...data, updatedAt: generateTimestamp() };
-    users[index] = updated;
-    setStorage(STORAGE_KEYS.USERS, users);
-    
-    createAuditLog({
-      userId: updated.id,
-      userName: updated.name,
-      userRole: updated.role,
-      action: 'update',
-      resourceType: 'user',
-      resourceId: id,
-      oldValue: oldUser,
-      newValue: withoutPassword(updated),
+  async update(id: string, data: Partial<User> & { password?: string }): Promise<ApiResponse<User>> {
+    const result = await serverApi.request<{ data: User }>(`/users/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
     });
-    
-    return { data: withoutPassword(updated), error: null, success: true };
+    return { data: result.data, error: null, success: true };
   },
 
   async updateProfile(
-    id: string,
-    data: Partial<Pick<User, 'name' | 'email' | 'facilityId' | 'licenseNumber' | 'ptrNumber' | 'avatar'>>,
-    passwordChange?: { currentPassword: string; newPassword: string }
+    _id: string,
+    data: Partial<Pick<User, 'name' | 'email' | 'licenseNumber' | 'ptrNumber' | 'avatar'>>,
+    passwordChange?: { currentPassword: string; newPassword: string },
   ): Promise<ApiResponse<User>> {
-    const users = getStorage<StoredUser>(STORAGE_KEYS.USERS);
-    const index = users.findIndex((candidate) => candidate.id === id);
-    if (index === -1) return { data: null, error: 'User not found', success: false };
-
-    const normalizedEmail = data.email?.trim().toLowerCase();
-    if (
-      normalizedEmail &&
-      users.some((candidate, candidateIndex) =>
-        candidateIndex !== index && candidate.email.toLowerCase() === normalizedEmail
-      )
-    ) {
-      return { data: null, error: 'This email address is already in use', success: false };
-    }
-
-    const existing = users[index];
-    if (passwordChange && existing.password !== passwordChange.currentPassword) {
-      return { data: null, error: 'Current password is incorrect', success: false };
-    }
-
-    const updated: StoredUser = {
-      ...existing,
+    const user = await authApi.updateProfile({
       ...data,
-      ...(normalizedEmail ? { email: normalizedEmail } : {}),
-      ...(passwordChange ? { password: passwordChange.newPassword } : {}),
-      updatedAt: generateTimestamp(),
-    };
-    users[index] = updated;
-    setStorage(STORAGE_KEYS.USERS, users);
-    const publicUser = withoutPassword(updated);
-    localStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify(publicUser));
-
-    createAuditLog({
-      userId: updated.id,
-      userName: updated.name,
-      userRole: updated.role,
-      action: 'update',
-      resourceType: 'user',
-      resourceId: id,
-      oldValue: withoutPassword(existing),
-      newValue: publicUser,
+      ...(passwordChange ? {
+        currentPassword: passwordChange.currentPassword,
+        newPassword: passwordChange.newPassword,
+      } : {}),
     });
-
-    return { data: publicUser, error: null, success: true };
+    return { data: user, error: null, success: true };
   },
 
   async delete(id: string): Promise<ApiResponse<void>> {
-    const users = getStorage<User>(STORAGE_KEYS.USERS);
-    const index = users.findIndex(u => u.id === id);
-    if (index === -1) return { data: null, error: 'User not found', success: false };
-    
-    const user = users[index];
-    users.splice(index, 1);
-    setStorage(STORAGE_KEYS.USERS, users);
-    
-    createAuditLog({
-      userId: user.id,
-      userName: user.name,
-      userRole: user.role,
-      action: 'delete',
-      resourceType: 'user',
-      resourceId: id,
-    });
-    
+    await serverApi.request<void>(`/users/${encodeURIComponent(id)}`, { method: 'DELETE' });
     return { data: undefined, error: null, success: true };
   },
 
-  async authenticate(email: string, password: string): Promise<ApiResponse<User>> {
-    const users = getStorage<StoredUser>(STORAGE_KEYS.USERS);
-    const user = users.find(u => u.email.toLowerCase() === email.trim().toLowerCase() && u.password === password && u.isActive);
-    
-    if (!user) {
-      return { data: null, error: 'Invalid credentials', success: false };
-    }
-    
-    const updatedUser = withoutPassword({ ...user, lastLoginAt: generateTimestamp() });
-    const userIndex = users.findIndex(u => u.id === user.id);
-    users[userIndex] = { ...user, lastLoginAt: generateTimestamp() };
-    setStorage(STORAGE_KEYS.USERS, users);
-    
-    // Store session
-    localStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify(updatedUser));
-    localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify({ token: generateId('token_'), expiresAt: Date.now() + 30 * 60 * 1000 }));
-    
-    createAuditLog({
-      userId: user.id,
-      userName: user.name,
-      userRole: user.role,
-      action: 'read', // Login is a read action
-      resourceType: 'auth',
-      resourceId: 'login',
-    });
-    
-    return { data: updatedUser, error: null, success: true };
-  },
-
-  async logout(): Promise<void> {
-    const currentUser = userService.getCurrentUser();
-    if (currentUser) {
-      createAuditLog({
-        userId: currentUser.id,
-        userName: currentUser.name,
-        userRole: currentUser.role,
-        action: 'read',
-        resourceType: 'auth',
-        resourceId: 'logout',
-      });
-    }
-    localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
-    localStorage.removeItem(STORAGE_KEYS.SESSION);
-  },
-
-  getCurrentUser(): User | null {
-    try {
-      const data = localStorage.getItem(STORAGE_KEYS.CURRENT_USER);
-      return data ? JSON.parse(data) : null;
-    } catch {
-      return null;
-    }
-  },
-
-  async seedDefaultUsers(): Promise<void> {
-    const users = getStorage<User>(STORAGE_KEYS.USERS);
-    if (users.length > 0) return;
-    
-    const defaultUsers: Omit<User, 'id' | 'createdAt' | 'updatedAt' | 'password'>[] = [
-      {
-        email: 'admin@anc-track.gov.ph',
-        name: 'Dr. Maria Santos, MD',
-        role: 'admin',
-        licenseNumber: 'MD-12345',
-        ptrNumber: 'PTR-2024-001',
-        isActive: true,
-      },
-      {
-        email: 'doctor@anc-track.gov.ph',
-        name: 'Dr. Juan Dela Cruz, MD',
-        role: 'doctor',
-        licenseNumber: 'MD-67890',
-        ptrNumber: 'PTR-2024-002',
-        isActive: true,
-      },
-      {
-        email: 'nurse@anc-track.gov.ph',
-        name: 'Nurse Ana Reyes, RN',
-        role: 'healthcare_worker',
-        isActive: true,
-      },
-      {
-        email: 'lab@anc-track.gov.ph',
-        name: 'MedTech Carlos Garcia, RMT',
-        role: 'lab_staff',
-        isActive: true,
-      },
-      {
-        email: 'patient@anc-track.gov.ph',
-        name: 'Maria Clara Santos',
-        role: 'patient',
-        isActive: true,
-      },
-    ];
-    
-    const now = generateTimestamp();
-    const seededUsers = defaultUsers.map(u => ({
-      ...u,
-      password: 'password123', // Default password for demo
-      id: generateId('user_'),
-      createdAt: now,
-      updatedAt: now,
-    }));
-    
-    setStorage(STORAGE_KEYS.USERS, seededUsers);
-  },
 };
 
 // ============================================
@@ -592,7 +367,6 @@ export const patientService = {
     const index = patients.findIndex(p => p.id === id);
     if (index === -1) return { data: null, error: 'Patient not found', success: false };
     
-    const patient = patients[index];
     patients.splice(index, 1);
     setStorage(STORAGE_KEYS.PATIENTS, patients);
     
@@ -1061,744 +835,32 @@ export const screeningService = {
 
 export const auditService = {
   async getAll(params?: QueryParams): Promise<PaginatedResponse<AuditLogEntry>> {
-    let logs = getStorage<AuditLogEntry>(STORAGE_KEYS.AUDIT_LOGS);
-    
-    if (params?.search) {
-      const search = params.search.toLowerCase();
-      logs = logs.filter(l => 
-        l.userName.toLowerCase().includes(search) ||
-        l.resourceType.toLowerCase().includes(search) ||
-        l.action.includes(search)
-      );
-    }
-    
-    if (params?.filters?.userId) {
-      logs = logs.filter(l => l.userId === params.filters?.userId);
-    }
-    if (params?.filters?.resourceType) {
-      logs = logs.filter(l => l.resourceType === params.filters?.resourceType);
-    }
-    if (params?.filters?.action) {
-      logs = logs.filter(l => l.action === params.filters?.action);
-    }
-    if (params?.filters?.dateFrom) {
-      logs = logs.filter(l => l.timestamp >= params.filters!.dateFrom!);
-    }
-    if (params?.filters?.dateTo) {
-      logs = logs.filter(l => l.timestamp <= params.filters!.dateTo!);
-    }
-    
-    logs.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-    
-    const page = params?.page || 1;
-    const pageSize = params?.pageSize || 50;
-    const start = (page - 1) * pageSize;
-    const end = start + pageSize;
-    
-    return {
-      data: logs.slice(start, end),
-      total: logs.length,
-      page,
-      pageSize,
-      totalPages: Math.ceil(logs.length / pageSize),
-    };
+    const query = auditQuery(params);
+    return serverApi.request<PaginatedResponse<AuditLogEntry>>(`/audit-logs?${query.toString()}`);
   },
 
   async exportLogs(filters?: QueryParams['filters']): Promise<AuditLogEntry[]> {
-    let logs = getStorage<AuditLogEntry>(STORAGE_KEYS.AUDIT_LOGS);
-    
-    if (filters?.userId) {
-      logs = logs.filter(l => l.userId === filters.userId);
-    }
-    if (filters?.resourceType) {
-      logs = logs.filter(l => l.resourceType === filters.resourceType);
-    }
-    if (filters?.dateFrom) {
-      logs = logs.filter(l => l.timestamp >= filters.dateFrom!);
-    }
-    if (filters?.dateTo) {
-      logs = logs.filter(l => l.timestamp <= filters.dateTo!);
-    }
-    
-    return logs.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+    const query = auditQuery({ filters });
+    const result = await serverApi.request<{ data: AuditLogEntry[] }>(`/audit-logs/export?${query.toString()}`);
+    return result.data;
   },
 };
+
+function auditQuery(params?: QueryParams): URLSearchParams {
+  const query = new URLSearchParams();
+  if (params?.page) query.set('page', String(params.page));
+  if (params?.pageSize) query.set('pageSize', String(params.pageSize));
+  if (params?.search) query.set('search', params.search);
+  for (const key of ['userId', 'resourceType', 'action', 'dateFrom', 'dateTo']) {
+    const value = params?.filters?.[key];
+    if (typeof value === 'string' && value) query.set(key, value);
+  }
+  return query;
+}
 
 // ============================================
 // INITIALIZATION
 // ============================================
-
-export async function initializeApp(): Promise<void> {
-  await userService.seedDefaultUsers();
-  
-  // Seed sample patients if none exist
-  const patients = getStorage<Patient>(STORAGE_KEYS.PATIENTS);
-  if (patients.length === 0) {
-    await seedSamplePatients();
-  }
-  
-  // Initialize screening rules
-  await screeningService.getRules();
-}
-
-async function seedSamplePatients(): Promise<void> {
-  const { generateId } = await import('../lib/utils');
-  const now = generateTimestamp();
-  const userId = 'user_seed';
-  
-  // Sample Patient 1: Low Risk
-  const patient1: Patient = {
-    id: generateId('patient_'),
-    patientNumber: generatePatientNumber(),
-    info: {
-      surname: 'Santos',
-      firstName: 'Maria',
-      middleName: 'Clara',
-      age: 26,
-      birthday: '1998-05-15',
-      civilStatus: 'married',
-      contactNumber: '09171234567',
-      currentAddress: {
-        street: '123 Rizal St.',
-        barangay: 'Poblacion',
-        city: 'Manila',
-        province: 'Metro Manila',
-        zipCode: '1000',
-      },
-      permanentAddress: {
-        street: '123 Rizal St.',
-        barangay: 'Poblacion',
-        city: 'Manila',
-        province: 'Metro Manila',
-        zipCode: '1000',
-      },
-      religion: 'roman_catholic',
-      employmentStatus: 'employed',
-      occupation: 'Teacher',
-      schoolStatus: 'graduated',
-      educationLevel: 'college',
-      philHealthStatus: 'member',
-      philHealthId: '12-123456789-1',
-      pwdId: '',
-      is4Ps: false,
-      isIndigenous: false,
-      ethnicity: 'Tagalog',
-      hasKonsultaProvider: true,
-    },
-    spousePartner: {
-      surname: 'Santos',
-      firstName: 'Juan',
-      middleName: 'Pedro',
-      age: 28,
-      birthday: '1996-03-20',
-      sexAtBirth: 'male',
-      contactNumber: '09181234567',
-      currentAddress: {
-        street: '123 Rizal St.',
-        barangay: 'Poblacion',
-        city: 'Manila',
-        province: 'Metro Manila',
-        zipCode: '1000',
-      },
-      permanentAddress: {
-        street: '123 Rizal St.',
-        barangay: 'Poblacion',
-        city: 'Manila',
-        province: 'Metro Manila',
-        zipCode: '1000',
-      },
-      religion: 'roman_catholic',
-      employmentStatus: 'employed',
-      occupation: 'Engineer',
-      schoolStatus: 'graduated',
-      educationLevel: 'college',
-      philHealthStatus: 'dependent',
-      bloodType: 'O+',
-      relationshipToPatient: 'spouse',
-    },
-    ancillaryHistory: {
-      personalSocial: {
-        oralHealth: { lastDentistVisit: '2024-01-15', proceduresLast6Months: 'Cleaning' },
-        dietaryIntake: { highSugar: false, highFat: false, highSalt: false, lowFiber: false, balancedDiet: true },
-        smoking: { status: 'never' },
-        alcohol: { status: 'never' },
-        substanceUse: { status: 'never' },
-        mentalHealthTrauma: { historyIpv: false, currentIpv: false, historyPsychologicalDisturbance: false },
-      },
-      familyHistory: {
-        birthDefects: false,
-        infectiousContacts: { tb: false, leprosy: false },
-        conditions: {
-          hypertension: false,
-          stroke: false,
-          heartDisease: false,
-          highCholesterol: false,
-          earlyHeartAttack: false,
-          diabetes: false,
-          mentalNeurologicalSubstance: false,
-          cancer: false,
-        },
-      },
-      pastMedicalHistory: {
-        allergies: { condition: 'Allergies', hasCondition: false },
-        anemia: { condition: 'Anemia', hasCondition: false },
-        asthma: { condition: 'Asthma', hasCondition: false },
-        diabetes: { condition: 'Diabetes', hasCondition: false },
-        hypertension: { condition: 'Hypertension', hasCondition: false },
-        thyroid: { condition: 'Thyroid Disorder', hasCondition: false },
-        others: { condition: 'Others', hasCondition: false },
-      },
-    },
-    createdAt: now,
-    updatedAt: now,
-    createdBy: userId,
-    updatedBy: userId,
-    consentGiven: true,
-    consentDate: now,
-  };
-  
-  // Sample Patient 2: High Risk with Warning Signs
-  const patient2: Patient = {
-    id: generateId('patient_'),
-    patientNumber: generatePatientNumber(),
-    info: {
-      surname: 'Garcia',
-      firstName: 'Ana',
-      middleName: 'Rose',
-      age: 37,
-      birthday: '1987-08-22',
-      civilStatus: 'married',
-      contactNumber: '09179876543',
-      currentAddress: {
-        street: '456 Mabini Ave.',
-        barangay: 'San Roque',
-        city: 'Quezon City',
-        province: 'Metro Manila',
-        zipCode: '1100',
-      },
-      permanentAddress: {
-        street: '456 Mabini Ave.',
-        barangay: 'San Roque',
-        city: 'Quezon City',
-        province: 'Metro Manila',
-        zipCode: '1100',
-      },
-      religion: 'roman_catholic',
-      employmentStatus: 'employed',
-      occupation: 'Accountant',
-      schoolStatus: 'graduated',
-      educationLevel: 'college',
-      philHealthStatus: 'member',
-      philHealthId: '13-987654321-2',
-      pwdId: '',
-      is4Ps: false,
-      isIndigenous: false,
-      ethnicity: 'Tagalog',
-      hasKonsultaProvider: true,
-    },
-    spousePartner: {
-      surname: 'Garcia',
-      firstName: 'Roberto',
-      middleName: 'Miguel',
-      age: 39,
-      birthday: '1985-11-10',
-      sexAtBirth: 'male',
-      contactNumber: '09189876543',
-      currentAddress: {
-        street: '456 Mabini Ave.',
-        barangay: 'San Roque',
-        city: 'Quezon City',
-        province: 'Metro Manila',
-        zipCode: '1100',
-      },
-      permanentAddress: {
-        street: '456 Mabini Ave.',
-        barangay: 'San Roque',
-        city: 'Quezon City',
-        province: 'Metro Manila',
-        zipCode: '1100',
-      },
-      religion: 'roman_catholic',
-      employmentStatus: 'employed',
-      occupation: 'Businessman',
-      schoolStatus: 'graduated',
-      educationLevel: 'college',
-      philHealthStatus: 'dependent',
-      bloodType: 'A+',
-      relationshipToPatient: 'spouse',
-    },
-    ancillaryHistory: {
-      personalSocial: {
-        oralHealth: { lastDentistVisit: '2023-12-01', proceduresLast6Months: 'Filling' },
-        dietaryIntake: { highSugar: true, highFat: true, highSalt: true, lowFiber: true, balancedDiet: false },
-        smoking: { status: 'current' },
-        alcohol: { status: 'current', details: 'Occasional wine' },
-        substanceUse: { status: 'never' },
-        mentalHealthTrauma: { historyIpv: false, currentIpv: false, historyPsychologicalDisturbance: true, details: 'Anxiety disorder, on medication' },
-      },
-      familyHistory: {
-        birthDefects: false,
-        infectiousContacts: { tb: true, leprosy: false },
-        conditions: {
-          hypertension: true,
-          stroke: false,
-          heartDisease: true,
-          highCholesterol: true,
-          earlyHeartAttack: false,
-          diabetes: true,
-          mentalNeurologicalSubstance: true,
-          cancer: false,
-        },
-      },
-      pastMedicalHistory: {
-        allergies: { condition: 'Allergies', hasCondition: true, details: 'Penicillin allergy' },
-        anemia: { condition: 'Anemia', hasCondition: false },
-        asthma: { condition: 'Asthma', hasCondition: true, details: 'Childhood asthma, controlled' },
-        diabetes: { condition: 'Diabetes', hasCondition: true, details: 'GDM in previous pregnancy, now Type 2 DM' },
-        hypertension: { condition: 'Hypertension', hasCondition: true, details: 'On maintenance meds' },
-        thyroid: { condition: 'Thyroid Disorder', hasCondition: false },
-        others: { condition: 'Others', hasCondition: false },
-      },
-    },
-    createdAt: now,
-    updatedAt: now,
-    createdBy: userId,
-    updatedBy: userId,
-    consentGiven: true,
-    consentDate: now,
-  };
-  
-  // Sample Patient 3: Mid-pregnancy with labs
-  const patient3: Patient = {
-    id: generateId('patient_'),
-    patientNumber: generatePatientNumber(),
-    info: {
-      surname: 'Reyes',
-      firstName: 'Sofia',
-      middleName: 'Elena',
-      age: 22,
-      birthday: '2002-02-14',
-      civilStatus: 'living_together',
-      contactNumber: '09175551234',
-      currentAddress: {
-        street: '789 Bonifacio Blvd.',
-        barangay: 'Santa Cruz',
-        city: 'Makati',
-        province: 'Metro Manila',
-        zipCode: '1200',
-      },
-      permanentAddress: {
-        street: '789 Bonifacio Blvd.',
-        barangay: 'Santa Cruz',
-        city: 'Makati',
-        province: 'Metro Manila',
-        zipCode: '1200',
-      },
-      religion: 'iglesia_ni_cristo',
-      employmentStatus: 'student',
-      occupation: 'Nursing Student',
-      schoolStatus: 'currently_enrolled',
-      educationLevel: 'college',
-      philHealthStatus: 'dependent',
-      philHealthId: '14-555555555-3',
-      pwdId: '',
-      is4Ps: true,
-      isIndigenous: false,
-      ethnicity: 'Ilocano',
-      hasKonsultaProvider: false,
-    },
-    spousePartner: {
-      surname: 'Cruz',
-      firstName: 'Miguel',
-      middleName: 'Angelo',
-      age: 24,
-      birthday: '2000-07-08',
-      sexAtBirth: 'male',
-      contactNumber: '09185551234',
-      currentAddress: {
-        street: '789 Bonifacio Blvd.',
-        barangay: 'Santa Cruz',
-        city: 'Makati',
-        province: 'Metro Manila',
-        zipCode: '1200',
-      },
-      permanentAddress: {
-        street: '789 Bonifacio Blvd.',
-        barangay: 'Santa Cruz',
-        city: 'Makati',
-        province: 'Metro Manila',
-        zipCode: '1200',
-      },
-      religion: 'iglesia_ni_cristo',
-      employmentStatus: 'employed',
-      occupation: 'Call Center Agent',
-      schoolStatus: 'graduated',
-      educationLevel: 'college',
-      philHealthStatus: 'member',
-      bloodType: 'B+',
-      relationshipToPatient: 'partner',
-    },
-    ancillaryHistory: {
-      personalSocial: {
-        oralHealth: { lastDentistVisit: '2024-02-01', proceduresLast6Months: 'None' },
-        dietaryIntake: { highSugar: false, highFat: false, highSalt: false, lowFiber: false, balancedDiet: true },
-        smoking: { status: 'never' },
-        alcohol: { status: 'never' },
-        substanceUse: { status: 'never' },
-        mentalHealthTrauma: { historyIpv: false, currentIpv: false, historyPsychologicalDisturbance: false },
-      },
-      familyHistory: {
-        birthDefects: false,
-        infectiousContacts: { tb: false, leprosy: false },
-        conditions: {
-          hypertension: false,
-          stroke: false,
-          heartDisease: false,
-          highCholesterol: false,
-          earlyHeartAttack: false,
-          diabetes: false,
-          mentalNeurologicalSubstance: false,
-          cancer: false,
-        },
-      },
-      pastMedicalHistory: {
-        allergies: { condition: 'Allergies', hasCondition: false },
-        anemia: { condition: 'Anemia', hasCondition: false },
-        asthma: { condition: 'Asthma', hasCondition: false },
-        diabetes: { condition: 'Diabetes', hasCondition: false },
-        hypertension: { condition: 'Hypertension', hasCondition: false },
-        thyroid: { condition: 'Thyroid Disorder', hasCondition: false },
-        others: { condition: 'Others', hasCondition: false },
-      },
-    },
-    createdAt: now,
-    updatedAt: now,
-    createdBy: userId,
-    updatedBy: userId,
-    consentGiven: true,
-    consentDate: now,
-  };
-  
-  const patients = [patient1, patient2, patient3];
-  setStorage(STORAGE_KEYS.PATIENTS, patients);
-  
-  // Seed visits for each patient
-  const visits: ANCVisit[] = [];
-  
-  // Patient 1 visits (low risk, 3 visits done)
-  const p1Visits: Omit<ANCVisit, 'id'>[] = [
-    {
-      patientId: patient1.id,
-      visitNumber: 1,
-      dateOfConsult: '2024-10-15',
-      aogByLmp: 10,
-      recordedBy: userId,
-      recordedByName: 'Nurse Ana Reyes, RN',
-      recordedAt: '2024-10-15T09:00:00Z',
-      updatedAt: '2024-10-15T09:00:00Z',
-      status: 'completed',
-      generalSurvey: { conscious: true, coherent: true, notInCardiorespiratoryDistress: true },
-      vitalSigns: { bpSystolic: 110, bpDiastolic: 70, heartRate: 78, respiratoryRate: 16, temperature: 36.8, temperatureMethod: 'axillary', oxygenSaturation: 98, oxygenRoomAir: true },
-      anthropometrics: { height: 160, prePregnancyWeight: 55, currentWeight: 57, prePregnancyBmi: 21.5, currentBmi: 22.3, gestationalWeightGain: 2, bmiCategory: 'normal', recommendedGainMin: 11.3, recommendedGainMax: 15.9 },
-      obWarningSigns: { poorFetalMovement: false, convulsionSeizure: false, lossOfConsciousness: false, persistentHeadache: false, blurredVision: false, fastDifficultBreathing: false, shortnessOfBreathChestPain: false, abdominalPain: false, contractions: false, leakingBagOfWater: false, painfulUrination: false, vaginalBleedingSpotting: false, passageOfClots: false, foulSmellingDischarge: false, calfPainRednessSwelling: false, fever: false, anyPresent: false },
-    },
-    {
-      patientId: patient1.id,
-      visitNumber: 2,
-      dateOfConsult: '2024-11-20',
-      aogByLmp: 20,
-      recordedBy: userId,
-      recordedByName: 'Nurse Ana Reyes, RN',
-      recordedAt: '2024-11-20T09:30:00Z',
-      updatedAt: '2024-11-20T09:30:00Z',
-      status: 'completed',
-      generalSurvey: { conscious: true, coherent: true, notInCardiorespiratoryDistress: true },
-      vitalSigns: { bpSystolic: 112, bpDiastolic: 72, heartRate: 80, respiratoryRate: 16, temperature: 36.7, temperatureMethod: 'axillary', oxygenSaturation: 98, oxygenRoomAir: true },
-      anthropometrics: { height: 160, prePregnancyWeight: 55, currentWeight: 60, prePregnancyBmi: 21.5, currentBmi: 23.4, gestationalWeightGain: 5, bmiCategory: 'normal', recommendedGainMin: 11.3, recommendedGainMax: 15.9 },
-      obWarningSigns: { poorFetalMovement: false, convulsionSeizure: false, lossOfConsciousness: false, persistentHeadache: false, blurredVision: false, fastDifficultBreathing: false, shortnessOfBreathChestPain: false, abdominalPain: false, contractions: false, leakingBagOfWater: false, painfulUrination: false, vaginalBleedingSpotting: false, passageOfClots: false, foulSmellingDischarge: false, calfPainRednessSwelling: false, fever: false, anyPresent: false },
-    },
-    {
-      patientId: patient1.id,
-      visitNumber: 3,
-      dateOfConsult: '2024-12-05',
-      aogByLmp: 26,
-      recordedBy: userId,
-      recordedByName: 'Nurse Ana Reyes, RN',
-      recordedAt: '2024-12-05T10:00:00Z',
-      updatedAt: '2024-12-05T10:00:00Z',
-      status: 'completed',
-      generalSurvey: { conscious: true, coherent: true, notInCardiorespiratoryDistress: true },
-      vitalSigns: { bpSystolic: 115, bpDiastolic: 75, heartRate: 82, respiratoryRate: 18, temperature: 36.8, temperatureMethod: 'axillary', oxygenSaturation: 97, oxygenRoomAir: true },
-      anthropometrics: { height: 160, prePregnancyWeight: 55, currentWeight: 63, prePregnancyBmi: 21.5, currentBmi: 24.6, gestationalWeightGain: 8, bmiCategory: 'normal', recommendedGainMin: 11.3, recommendedGainMax: 15.9 },
-      obWarningSigns: { poorFetalMovement: false, convulsionSeizure: false, lossOfConsciousness: false, persistentHeadache: false, blurredVision: false, fastDifficultBreathing: false, shortnessOfBreathChestPain: false, abdominalPain: false, contractions: false, leakingBagOfWater: false, painfulUrination: false, vaginalBleedingSpotting: false, passageOfClots: false, foulSmellingDischarge: false, calfPainRednessSwelling: false, fever: false, anyPresent: false },
-    },
-  ];
-  
-  // Patient 2 visits (high risk, 2 visits with warning signs)
-  const p2Visits: Omit<ANCVisit, 'id'>[] = [
-    {
-      patientId: patient2.id,
-      visitNumber: 1,
-      dateOfConsult: '2024-10-10',
-      aogByLmp: 10,
-      recordedBy: userId,
-      recordedByName: 'Nurse Ana Reyes, RN',
-      recordedAt: '2024-10-10T09:00:00Z',
-      updatedAt: '2024-10-10T09:00:00Z',
-      status: 'completed',
-      generalSurvey: { conscious: true, coherent: true, notInCardiorespiratoryDistress: true },
-      vitalSigns: { bpSystolic: 138, bpDiastolic: 88, heartRate: 88, respiratoryRate: 18, temperature: 36.9, temperatureMethod: 'axillary', oxygenSaturation: 97, oxygenRoomAir: true },
-      anthropometrics: { height: 158, prePregnancyWeight: 68, currentWeight: 70, prePregnancyBmi: 27.2, currentBmi: 28.1, gestationalWeightGain: 2, bmiCategory: 'overweight', recommendedGainMin: 6.8, recommendedGainMax: 11.3 },
-      obWarningSigns: { poorFetalMovement: false, convulsionSeizure: false, lossOfConsciousness: false, persistentHeadache: true, blurredVision: false, fastDifficultBreathing: false, shortnessOfBreathChestPain: false, abdominalPain: false, contractions: false, leakingBagOfWater: false, painfulUrination: false, vaginalBleedingSpotting: false, passageOfClots: false, foulSmellingDischarge: false, calfPainRednessSwelling: false, fever: false, anyPresent: true },
-    },
-    {
-      patientId: patient2.id,
-      visitNumber: 2,
-      dateOfConsult: '2024-11-15',
-      aogByLmp: 20,
-      aogByUtz: 21,
-      recordedBy: userId,
-      recordedByName: 'Nurse Ana Reyes, RN',
-      recordedAt: '2024-11-15T09:30:00Z',
-      updatedAt: '2024-11-15T09:30:00Z',
-      status: 'completed',
-      generalSurvey: { conscious: true, coherent: true, notInCardiorespiratoryDistress: true },
-      vitalSigns: { bpSystolic: 142, bpDiastolic: 92, heartRate: 90, respiratoryRate: 20, temperature: 37.0, temperatureMethod: 'axillary', oxygenSaturation: 96, oxygenRoomAir: true },
-      anthropometrics: { height: 158, prePregnancyWeight: 68, currentWeight: 73, prePregnancyBmi: 27.2, currentBmi: 29.2, gestationalWeightGain: 5, bmiCategory: 'overweight', recommendedGainMin: 6.8, recommendedGainMax: 11.3 },
-      obWarningSigns: { poorFetalMovement: false, convulsionSeizure: false, lossOfConsciousness: false, persistentHeadache: true, blurredVision: true, fastDifficultBreathing: false, shortnessOfBreathChestPain: false, abdominalPain: true, contractions: false, leakingBagOfWater: false, painfulUrination: false, vaginalBleedingSpotting: false, passageOfClots: false, foulSmellingDischarge: false, calfPainRednessSwelling: false, fever: false, anyPresent: true },
-    },
-  ];
-  
-  // Patient 3 visits (mid-pregnancy, 4 visits with labs)
-  const p3Visits: Omit<ANCVisit, 'id'>[] = [
-    {
-      patientId: patient3.id,
-      visitNumber: 1,
-      dateOfConsult: '2024-09-01',
-      aogByLmp: 8,
-      recordedBy: userId,
-      recordedByName: 'Nurse Ana Reyes, RN',
-      recordedAt: '2024-09-01T08:00:00Z',
-      updatedAt: '2024-09-01T08:00:00Z',
-      status: 'completed',
-      generalSurvey: { conscious: true, coherent: true, notInCardiorespiratoryDistress: true },
-      vitalSigns: { bpSystolic: 108, bpDiastolic: 68, heartRate: 72, respiratoryRate: 14, temperature: 36.6, temperatureMethod: 'axillary', oxygenSaturation: 99, oxygenRoomAir: true },
-      anthropometrics: { height: 162, prePregnancyWeight: 52, currentWeight: 53, prePregnancyBmi: 19.8, currentBmi: 20.2, gestationalWeightGain: 1, bmiCategory: 'normal', recommendedGainMin: 11.3, recommendedGainMax: 15.9 },
-      obWarningSigns: { poorFetalMovement: false, convulsionSeizure: false, lossOfConsciousness: false, persistentHeadache: false, blurredVision: false, fastDifficultBreathing: false, shortnessOfBreathChestPain: false, abdominalPain: false, contractions: false, leakingBagOfWater: false, painfulUrination: false, vaginalBleedingSpotting: false, passageOfClots: false, foulSmellingDischarge: false, calfPainRednessSwelling: false, fever: false, anyPresent: false },
-    },
-    {
-      patientId: patient3.id,
-      visitNumber: 2,
-      dateOfConsult: '2024-10-05',
-      aogByLmp: 16,
-      recordedBy: userId,
-      recordedByName: 'Nurse Ana Reyes, RN',
-      recordedAt: '2024-10-05T08:30:00Z',
-      updatedAt: '2024-10-05T08:30:00Z',
-      status: 'completed',
-      generalSurvey: { conscious: true, coherent: true, notInCardiorespiratoryDistress: true },
-      vitalSigns: { bpSystolic: 110, bpDiastolic: 70, heartRate: 74, respiratoryRate: 16, temperature: 36.7, temperatureMethod: 'axillary', oxygenSaturation: 98, oxygenRoomAir: true },
-      anthropometrics: { height: 162, prePregnancyWeight: 52, currentWeight: 56, prePregnancyBmi: 19.8, currentBmi: 21.3, gestationalWeightGain: 4, bmiCategory: 'normal', recommendedGainMin: 11.3, recommendedGainMax: 15.9 },
-      obWarningSigns: { poorFetalMovement: false, convulsionSeizure: false, lossOfConsciousness: false, persistentHeadache: false, blurredVision: false, fastDifficultBreathing: false, shortnessOfBreathChestPain: false, abdominalPain: false, contractions: false, leakingBagOfWater: false, painfulUrination: false, vaginalBleedingSpotting: false, passageOfClots: false, foulSmellingDischarge: false, calfPainRednessSwelling: false, fever: false, anyPresent: false },
-    },
-    {
-      patientId: patient3.id,
-      visitNumber: 3,
-      dateOfConsult: '2024-11-02',
-      aogByLmp: 24,
-      aogByUtz: 25,
-      recordedBy: userId,
-      recordedByName: 'Nurse Ana Reyes, RN',
-      recordedAt: '2024-11-02T09:00:00Z',
-      updatedAt: '2024-11-02T09:00:00Z',
-      status: 'completed',
-      generalSurvey: { conscious: true, coherent: true, notInCardiorespiratoryDistress: true },
-      vitalSigns: { bpSystolic: 112, bpDiastolic: 72, heartRate: 76, respiratoryRate: 16, temperature: 36.8, temperatureMethod: 'axillary', oxygenSaturation: 98, oxygenRoomAir: true },
-      anthropometrics: { height: 162, prePregnancyWeight: 52, currentWeight: 59, prePregnancyBmi: 19.8, currentBmi: 22.5, gestationalWeightGain: 7, bmiCategory: 'normal', recommendedGainMin: 11.3, recommendedGainMax: 15.9 },
-      obWarningSigns: { poorFetalMovement: false, convulsionSeizure: false, lossOfConsciousness: false, persistentHeadache: false, blurredVision: false, fastDifficultBreathing: false, shortnessOfBreathChestPain: false, abdominalPain: false, contractions: false, leakingBagOfWater: false, painfulUrination: false, vaginalBleedingSpotting: false, passageOfClots: false, foulSmellingDischarge: false, calfPainRednessSwelling: false, fever: false, anyPresent: false },
-    },
-    {
-      patientId: patient3.id,
-      visitNumber: 4,
-      dateOfConsult: '2024-11-30',
-      aogByLmp: 28,
-      recordedBy: userId,
-      recordedByName: 'Nurse Ana Reyes, RN',
-      recordedAt: '2024-11-30T09:00:00Z',
-      updatedAt: '2024-11-30T09:00:00Z',
-      status: 'completed',
-      generalSurvey: { conscious: true, coherent: true, notInCardiorespiratoryDistress: true },
-      vitalSigns: { bpSystolic: 114, bpDiastolic: 74, heartRate: 78, respiratoryRate: 18, temperature: 36.8, temperatureMethod: 'axillary', oxygenSaturation: 97, oxygenRoomAir: true },
-      anthropometrics: { height: 162, prePregnancyWeight: 52, currentWeight: 61, prePregnancyBmi: 19.8, currentBmi: 23.2, gestationalWeightGain: 9, bmiCategory: 'normal', recommendedGainMin: 11.3, recommendedGainMax: 15.9 },
-      obWarningSigns: { poorFetalMovement: false, convulsionSeizure: false, lossOfConsciousness: false, persistentHeadache: false, blurredVision: false, fastDifficultBreathing: false, shortnessOfBreathChestPain: false, abdominalPain: false, contractions: false, leakingBagOfWater: false, painfulUrination: false, vaginalBleedingSpotting: false, passageOfClots: false, foulSmellingDischarge: false, calfPainRednessSwelling: false, fever: false, anyPresent: false },
-    },
-  ];
-  
-  [...p1Visits, ...p2Visits, ...p3Visits].forEach(v => {
-    visits.push({ ...v, id: generateId('visit_') });
-  });
-  
-  setStorage(STORAGE_KEYS.VISITS, visits);
-  
-  // Seed lab results for patient 3
-  const labs: LabResult[] = [
-    {
-      id: generateId('lab_'),
-      patientId: patient3.id,
-      visitNumber: 1,
-      testType: 'blood_type',
-      testName: 'Blood Type',
-      value: 'B+',
-      dateDone: '2024-09-01',
-      performedBy: userId,
-      isAbnormal: false,
-      createdAt: now,
-      updatedAt: now,
-    },
-    {
-      id: generateId('lab_'),
-      patientId: patient3.id,
-      visitNumber: 1,
-      testType: 'rh_group',
-      testName: 'Rh Group',
-      value: 'Positive',
-      dateDone: '2024-09-01',
-      performedBy: userId,
-      isAbnormal: false,
-      createdAt: now,
-      updatedAt: now,
-    },
-    {
-      id: generateId('lab_'),
-      patientId: patient3.id,
-      visitNumber: 1,
-      testType: 'cbc_hgb',
-      testName: 'Hemoglobin',
-      value: '12.5',
-      unit: 'g/dL',
-      referenceRange: '11-14',
-      dateDone: '2024-09-01',
-      performedBy: userId,
-      isAbnormal: false,
-      createdAt: now,
-      updatedAt: now,
-    },
-    {
-      id: generateId('lab_'),
-      patientId: patient3.id,
-      visitNumber: 1,
-      testType: 'cbc_hct',
-      testName: 'Hematocrit',
-      value: '37',
-      unit: '%',
-      referenceRange: '33-39',
-      dateDone: '2024-09-01',
-      performedBy: userId,
-      isAbnormal: false,
-      createdAt: now,
-      updatedAt: now,
-    },
-    {
-      id: generateId('lab_'),
-      patientId: patient3.id,
-      visitNumber: 1,
-      testType: 'rpr',
-      testName: 'RPR/VDRL',
-      value: 'Non-reactive',
-      dateDone: '2024-09-01',
-      performedBy: userId,
-      isAbnormal: false,
-      createdAt: now,
-      updatedAt: now,
-    },
-    {
-      id: generateId('lab_'),
-      patientId: patient3.id,
-      visitNumber: 1,
-      testType: 'hiv',
-      testName: 'HIV Screening',
-      value: 'Non-reactive',
-      dateDone: '2024-09-01',
-      performedBy: userId,
-      isAbnormal: false,
-      createdAt: now,
-      updatedAt: now,
-    },
-    {
-      id: generateId('lab_'),
-      patientId: patient3.id,
-      visitNumber: 1,
-      testType: 'hep_b',
-      testName: 'Hepatitis B',
-      value: 'Negative',
-      dateDone: '2024-09-01',
-      performedBy: userId,
-      isAbnormal: false,
-      createdAt: now,
-      updatedAt: now,
-    },
-    {
-      id: generateId('lab_'),
-      patientId: patient3.id,
-      visitNumber: 1,
-      testType: 'urinalysis',
-      testName: 'Urinalysis',
-      value: 'Normal',
-      dateDone: '2024-09-01',
-      performedBy: userId,
-      isAbnormal: false,
-      createdAt: now,
-      updatedAt: now,
-    },
-    {
-      id: generateId('lab_'),
-      patientId: patient3.id,
-      visitNumber: 3,
-      testType: 'ogtt_75g',
-      testName: '75g OGTT',
-      value: 'Fasting: 85, 1hr: 140, 2hr: 120',
-      unit: 'mg/dL',
-      referenceRange: 'Fasting <92, 1hr <180, 2hr <153',
-      dateDone: '2024-11-02',
-      performedBy: userId,
-      isAbnormal: false,
-      createdAt: now,
-      updatedAt: now,
-    },
-    {
-      id: generateId('lab_'),
-      patientId: patient3.id,
-      visitNumber: 3,
-      testType: 'cbc_hgb',
-      testName: 'Hemoglobin',
-      value: '11.8',
-      unit: 'g/dL',
-      referenceRange: '11-14',
-      dateDone: '2024-11-02',
-      performedBy: userId,
-      isAbnormal: false,
-      createdAt: now,
-      updatedAt: now,
-    },
-    {
-      id: generateId('lab_'),
-      patientId: patient3.id,
-      visitNumber: 3,
-      testType: 'urinalysis',
-      testName: 'Urinalysis',
-      value: 'Normal',
-      dateDone: '2024-11-02',
-      performedBy: userId,
-      isAbnormal: false,
-      createdAt: now,
-      updatedAt: now,
-    },
-  ];
-  
-  setStorage(STORAGE_KEYS.LABS, labs);
-  
-  console.log('Sample data seeded successfully');
-}
 
 // Helper function for patient number generation (also in utils)
 function generatePatientNumber(): string {

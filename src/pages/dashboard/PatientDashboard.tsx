@@ -1,50 +1,52 @@
 // Patient Dashboard
 
 import { useQuery } from '@tanstack/react-query';
-import { Calendar, Heart, Baby, AlertTriangle, FileText, MapPin, Shield } from 'lucide-react';
+import { Calendar, Heart, Baby, Shield } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
 import { Progress } from '../../components/ui/progress';
-import { patientService, visitService, labService, birthPlanService } from '../../services/api';
-import { formatDate, formatShortDate, getWeeksPregnant, calculateEDD } from '../../lib/utils';
+import { serverApi } from '../../services/serverApi';
+import { formatShortDate, getWeeksPregnant, calculateEDD } from '../../lib/utils';
 import { ROUTES } from '../../constants';
 import { Link } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
+import type { ANCVisit, LabResult } from '../../types';
+
+interface PatientPortalRecord {
+  id: string;
+  patientNumber: string;
+  info: {
+    firstName: string;
+    surname: string;
+    birthday: string;
+    lmp?: string;
+    philHealthId?: string;
+  };
+  visits: Pick<ANCVisit, 'id' | 'visitNumber' | 'status' | 'dateOfConsult' | 'aogByLmp'>[];
+  labResults: Pick<LabResult, 'id' | 'testName' | 'value' | 'unit' | 'dateDone' | 'isAbnormal'>[];
+  birthPlan: { id: string } | null;
+}
 
 export function PatientDashboard() {
   const { user } = useAuthStore();
   
-  // Get patient data for the logged-in patient
-  const { data: patient } = useQuery({
+  const { data: patient, isLoading, isError } = useQuery({
     queryKey: ['patient', 'me'],
     queryFn: async () => {
-      // In real app, this would fetch the patient linked to the current user
-      // Search by first name since the user name includes full name
-      const firstName = user?.name?.split(' ')[0] || '';
-      const patients = await patientService.getAll({ search: firstName });
-      return patients.data[0] || null;
+      const response = await serverApi.request<{ data: PatientPortalRecord }>('/patients/me');
+      return response.data;
     },
     enabled: !!user,
   });
-  
-  const { data: visits } = useQuery({
-    queryKey: ['patient', 'visits', patient?.id],
-    queryFn: () => visitService.getAll({ patientId: patient?.id || '' }),
-    enabled: !!patient?.id,
-  });
-  
-  const { data: labs } = useQuery({
-    queryKey: ['patient', 'labs', patient?.id],
-    queryFn: () => labService.getAll({ patientId: patient?.id || '' }),
-    enabled: !!patient?.id,
-  });
-  
-  const { data: birthPlan } = useQuery({
-    queryKey: ['patient', 'birthplan', patient?.id],
-    queryFn: () => birthPlanService.getByPatient(patient?.id || ''),
-    enabled: !!patient?.id,
-  });
+
+  if (isLoading) {
+    return <div className="py-12 text-center text-muted-foreground">Loading your patient record...</div>;
+  }
+
+  if (isError) {
+    return <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">Unable to load your patient record. Please try again later.</p>;
+  }
   
   if (!patient) {
     return (
@@ -56,9 +58,14 @@ export function PatientDashboard() {
     );
   }
   
-  const currentAOG = getWeeksPregnant(patient.info.birthday); // This should use LMP
-  const edd = calculateEDD(patient.info.birthday); // This should use LMP
-  const weeksUntilEDD = Math.max(0, Math.floor((new Date(edd).getTime() - Date.now()) / (1000 * 60 * 60 * 24 * 7)));
+  const visits = { data: patient.visits };
+  const labs = patient.labResults;
+  const birthPlan = patient.birthPlan;
+  const currentAOG = patient.info.lmp ? getWeeksPregnant(patient.info.lmp) : 0;
+  const edd = patient.info.lmp ? calculateEDD(patient.info.lmp) : '';
+  const weeksUntilEDD = edd
+    ? Math.max(0, Math.floor((new Date(edd).getTime() - Date.now()) / (1000 * 60 * 60 * 24 * 7)))
+    : null;
   
   // Determine next visit
   const completedVisits = visits?.data.filter(v => v.status === 'completed').length || 0;
@@ -107,7 +114,7 @@ export function PatientDashboard() {
             <div className="text-center p-4 bg-white/50 rounded-lg">
               <div className="text-3xl font-bold text-primary-700">{currentAOG}</div>
               <div className="text-sm text-primary-600">Weeks Pregnant</div>
-              <div className="text-xs text-primary-500 mt-1">{weeksUntilEDD} weeks to go</div>
+              <div className="text-xs text-primary-500 mt-1">{weeksUntilEDD === null ? 'Due date unavailable' : `${weeksUntilEDD} weeks to go`}</div>
             </div>
           </div>
           
@@ -115,7 +122,7 @@ export function PatientDashboard() {
             <div className="p-4 bg-white/50 rounded-lg">
               <Calendar className="h-6 w-6 text-primary-600 mx-auto mb-2" />
               <div className="text-sm text-primary-700">Due Date</div>
-              <div className="font-semibold text-primary-900">{formatShortDate(edd)}</div>
+              <div className="font-semibold text-primary-900">{edd ? formatShortDate(edd) : 'Not available'}</div>
             </div>
             <div className="p-4 bg-white/50 rounded-lg">
               <Heart className="h-6 w-6 text-primary-600 mx-auto mb-2" />

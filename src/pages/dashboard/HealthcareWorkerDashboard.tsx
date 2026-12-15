@@ -1,16 +1,15 @@
 // Healthcare Worker Dashboard
 
 import { useQuery } from '@tanstack/react-query';
-import { Users, Plus, Calendar, AlertTriangle, Clock, Search, Filter } from 'lucide-react';
+import { Users, Plus, Calendar, AlertTriangle, Clock, Search } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table';
-import { patientService, visitService } from '../../services/api';
-import { formatDate, formatShortDate, getVisitStatus, getWeeksPregnant } from '../../lib/utils';
+import { patientService } from '../../services/api';
+import { formatShortDate } from '../../lib/utils';
 import { ROUTES } from '../../constants';
 import { Link } from 'react-router-dom';
-import type { ANCVisit } from '../../types';
 
 export function HealthcareWorkerDashboard() {
   const { data: patients } = useQuery({
@@ -18,17 +17,21 @@ export function HealthcareWorkerDashboard() {
     queryFn: () => patientService.getAll({ pageSize: 100 }),
   });
   
-  // Mock data for dashboard
-  const todaysSchedule = [
-    { id: '1', patientName: 'Maria Santos', aog: '10 wks', visit: 'V1', time: '09:00', status: 'scheduled' },
-    { id: '2', patientName: 'Sofia Reyes', aog: '28 wks', visit: 'V4', time: '10:30', status: 'scheduled' },
-    { id: '3', patientName: 'Ana Garcia', aog: '20 wks', visit: 'V2', time: '14:00', status: 'completed' },
-  ];
-  
-  const overdueVisits = [
-    { patientName: 'Ana Garcia', aog: '20 wks', visit: 'V3', dueDate: '2024-11-25', daysOverdue: 5 },
-    { patientName: 'Patient 4', aog: '34 wks', visit: 'V5', dueDate: '2024-11-20', daysOverdue: 10 },
-  ];
+  const todaysSchedule: Array<{
+    id: string;
+    patientName: string;
+    aog: string;
+    visit: string;
+    time: string;
+    status: string;
+  }> = [];
+  const overdueVisits: Array<{
+    patientName: string;
+    aog: string;
+    visit: string;
+    dueDate: string;
+    daysOverdue: number;
+  }> = [];
   
   const stats = [
     { label: 'Total Patients', value: patients?.total || 0, icon: Users, color: 'text-blue-600', bg: 'bg-blue-100' },

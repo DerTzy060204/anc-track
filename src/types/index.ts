@@ -11,11 +11,13 @@ export interface User {
   email: string;
   name: string;
   role: UserRole;
-  facilityId?: string;
-  licenseNumber?: string; // For doctors
-  ptrNumber?: string; // For doctors
-  avatar?: string;
+  facilityId?: string | null;
+  licenseNumber?: string | null; // For doctors
+  ptrNumber?: string | null; // For doctors
+  avatar?: string | null;
   isActive: boolean;
+  mustChangePassword?: boolean;
+  patientId?: string | null;
   createdAt: string;
   updatedAt: string;
   lastLoginAt?: string;
@@ -719,12 +721,12 @@ export interface BirthPlan {
 
 export interface AuditLogEntry {
   id: string;
-  userId: string;
+  userId: string | null;
   userName: string;
-  userRole: UserRole;
-  action: 'create' | 'read' | 'update' | 'delete' | 'print' | 'export';
+  userRole: string;
+  action: string;
   resourceType: string; // 'patient', 'visit', 'lab', 'birth_plan', etc.
-  resourceId: string;
+  resourceId: string | null;
   fieldName?: string;
   oldValue?: unknown;
   newValue?: unknown;

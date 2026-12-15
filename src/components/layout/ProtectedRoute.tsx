@@ -37,6 +37,10 @@ export function ProtectedRoute({
   if (!isAuthenticated || !user) {
     return <Navigate to={ROUTES.LOGIN} state={{ from: location }} replace />;
   }
+
+  if (user.mustChangePassword && location.pathname !== '/change-password') {
+    return <Navigate to="/change-password" replace />;
+  }
   
   // Check role-based access
   if (allowedRoles && allowedRoles.length > 0 && !allowedRoles.includes(user.role)) {

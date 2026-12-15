@@ -2,7 +2,7 @@
 
 import { useParams } from 'react-router-dom';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, type FieldPathByValue } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useNavigate } from 'react-router-dom';
@@ -127,6 +127,7 @@ const wizardSchema = z.object({
 });
 
 type WizardFormData = z.infer<typeof wizardSchema>;
+type ReviewOfSystemsFlag = Exclude<keyof WizardFormData['ros'], 'others'>;
 
 export function VisitWizardPage() {
   const { patientId, visitId } = useParams<{ patientId: string; visitId: string }>();
@@ -169,7 +170,9 @@ export function VisitWizardPage() {
   });
   
   const watchedValues = watch();
-  const stepData = watch(STEPS[currentStep].id);
+  const setBooleanValue = (path: FieldPathByValue<WizardFormData, boolean>, value: boolean) => {
+    setValue(path, value);
+  };
   
   const onSubmit = async (data: WizardFormData) => {
     setIsSubmitting(true);
@@ -296,16 +299,16 @@ export function VisitWizardPage() {
                 <Separator />
                 <h4 className="font-medium">General Survey</h4>
                 <div className="space-y-2">
-                  {[
+                  {([
                     { key: 'conscious', label: 'Conscious' },
                     { key: 'coherent', label: 'Coherent' },
                     { key: 'notInCardiorespiratoryDistress', label: 'Not in Cardiorespiratory Distress' },
-                  ].map((item) => (
+                  ] as const).map((item) => (
                     <Checkbox
                       key={item.key}
                       label={item.label}
-                      checked={stepData.generalSurvey?.[item.key as keyof typeof stepData.generalSurvey] || false}
-                      onCheckedChange={(checked) => setValue(`vitals.generalSurvey.${item.key}`, checked)}
+                      checked={watchedValues.vitals.generalSurvey[item.key]}
+                      onCheckedChange={(checked) => setBooleanValue(`vitals.generalSurvey.${item.key}`, checked === true)}
                     />
                   ))}
                   <Input label="Others" {...register('vitals.generalSurvey.others')} />
@@ -320,7 +323,7 @@ export function VisitWizardPage() {
                     min="50"
                     max="250"
                     {...register('vitals.vitalSigns.bpSystolic', { valueAsNumber: true })}
-                    error={errors.vitals?.vitalSigns?.bpSystolic}
+                    error={errors.vitals?.vitalSigns?.bpSystolic?.message}
                   />
                   <Input
                     label="BP Diastolic (mmHg)"
@@ -328,7 +331,7 @@ export function VisitWizardPage() {
                     min="30"
                     max="150"
                     {...register('vitals.vitalSigns.bpDiastolic', { valueAsNumber: true })}
-                    error={errors.vitals?.vitalSigns?.bpDiastolic}
+                    error={errors.vitals?.vitalSigns?.bpDiastolic?.message}
                   />
                   <Input
                     label="Heart Rate (bpm)"
@@ -336,7 +339,7 @@ export function VisitWizardPage() {
                     min="30"
                     max="200"
                     {...register('vitals.vitalSigns.heartRate', { valueAsNumber: true })}
-                    error={errors.vitals?.vitalSigns?.heartRate}
+                    error={errors.vitals?.vitalSigns?.heartRate?.message}
                   />
                   <Input
                     label="Respiratory Rate (/min)"
@@ -344,7 +347,7 @@ export function VisitWizardPage() {
                     min="5"
                     max="50"
                     {...register('vitals.vitalSigns.respiratoryRate', { valueAsNumber: true })}
-                    error={errors.vitals?.vitalSigns?.respiratoryRate}
+                    error={errors.vitals?.vitalSigns?.respiratoryRate?.message}
                   />
                   <Input
                     label="Temperature (°C)"
@@ -353,7 +356,7 @@ export function VisitWizardPage() {
                     min="30"
                     max="45"
                     {...register('vitals.vitalSigns.temperature', { valueAsNumber: true })}
-                    error={errors.vitals?.vitalSigns?.temperature}
+                    error={errors.vitals?.vitalSigns?.temperature?.message}
                   />
                   <SelectField
                     label="Temperature Method"
@@ -370,12 +373,12 @@ export function VisitWizardPage() {
                     min="50"
                     max="100"
                     {...register('vitals.vitalSigns.oxygenSaturation', { valueAsNumber: true })}
-                    error={errors.vitals?.vitalSigns?.oxygenSaturation}
+                    error={errors.vitals?.vitalSigns?.oxygenSaturation?.message}
                   />
                   <Checkbox
                     label="On Room Air"
-                    checked={stepData.vitalSigns?.oxygenRoomAir ?? true}
-                    onCheckedChange={(checked) => setValue('vitals.vitalSigns.oxygenRoomAir', checked)}
+                    checked={watchedValues.vitals.vitalSigns.oxygenRoomAir}
+                    onCheckedChange={(checked) => setBooleanValue('vitals.vitalSigns.oxygenRoomAir', checked === true)}
                   />
                 </div>
               </>
@@ -391,7 +394,7 @@ export function VisitWizardPage() {
                     min="100"
                     max="250"
                     {...register('anthropometrics.height', { valueAsNumber: true })}
-                    error={errors.anthropometrics?.height}
+                    error={errors.anthropometrics?.height?.message}
                   />
                   <Input
                     label="Pre-pregnancy Weight (kg)"
@@ -400,7 +403,7 @@ export function VisitWizardPage() {
                     min="30"
                     max="200"
                     {...register('anthropometrics.prePregnancyWeight', { valueAsNumber: true })}
-                    error={errors.anthropometrics?.prePregnancyWeight}
+                    error={errors.anthropometrics?.prePregnancyWeight?.message}
                   />
                   <Input
                     label="Current Weight (kg)"
@@ -409,7 +412,7 @@ export function VisitWizardPage() {
                     min="30"
                     max="200"
                     {...register('anthropometrics.currentWeight', { valueAsNumber: true })}
-                    error={errors.anthropometrics?.currentWeight}
+                    error={errors.anthropometrics?.currentWeight?.message}
                   />
                 </div>
                 <div className="p-4 bg-gray-50 rounded-lg">
@@ -422,7 +425,7 @@ export function VisitWizardPage() {
               // B.3 Warning Signs
               <>
                 <div className="space-y-2">
-                  {[
+                  {([
                     { key: 'poorFetalMovement', label: 'Poor/Decreased Fetal Movement' },
                     { key: 'convulsionSeizure', label: 'Convulsion/Seizure' },
                     { key: 'lossOfConsciousness', label: 'Loss of Consciousness' },
@@ -439,12 +442,12 @@ export function VisitWizardPage() {
                     { key: 'foulSmellingDischarge', label: 'Foul-smelling Vaginal Discharge' },
                     { key: 'calfPainRednessSwelling', label: 'Calf Pain/Redness/Swelling' },
                     { key: 'fever', label: 'Fever' },
-                  ].map((item) => (
+                  ] as const).map((item) => (
                     <Checkbox
                       key={item.key}
                       label={item.label}
-                      checked={stepData[item.key as keyof typeof stepData] || false}
-                      onCheckedChange={(checked) => setValue(`warning.${item.key}`, checked)}
+                      checked={watchedValues.warning[item.key]}
+                      onCheckedChange={(checked) => setBooleanValue(`warning.${item.key}`, checked === true)}
                     />
                   ))}
                 </div>
@@ -458,7 +461,7 @@ export function VisitWizardPage() {
               // B.4 Review of Systems
               <>
                 <div className="space-y-6">
-                  {[
+                  {([
                     { group: 'General', items: [
                       { key: 'chillsNightSweats', label: 'Chills/Night Sweats' },
                       { key: 'lymphNodes', label: 'Lymph Nodes' },
@@ -509,18 +512,21 @@ export function VisitWizardPage() {
                     { group: 'Musculoskeletal', items: [
                       { key: 'jointPainStiffness', label: 'Joint Pain/Stiffness' },
                     ]},
-                  ].map((section) => (
+                  ] as const).map((section) => (
                     <div key={section.group} className="p-4 rounded-lg border">
                       <h4 className="font-medium mb-3">{section.group}</h4>
                       <div className="grid gap-2 sm:grid-cols-2">
-                        {section.items.map((item) => (
+                        {section.items.map((item) => {
+                          const key = item.key as ReviewOfSystemsFlag;
+                          return (
                           <Checkbox
-                            key={item.key}
+                            key={key}
                             label={item.label}
-                            checked={stepData[item.key as keyof typeof stepData] || false}
-                            onCheckedChange={(checked) => setValue(`ros.${item.key}`, checked)}
+                            checked={watchedValues.ros[key]}
+                            onCheckedChange={(checked) => setBooleanValue(`ros.${key}`, checked === true)}
                           />
-                        ))}
+                          );
+                        })}
                       </div>
                     </div>
                   ))}
