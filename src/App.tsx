@@ -17,6 +17,7 @@ import { PatientDetailPage } from './pages/patients/PatientDetailPage';
 import { PatientRegistrationPage } from './pages/patients/PatientRegistrationPage';
 import { VisitDetailPage } from './pages/visits/VisitDetailPage';
 import { VisitWizardPage } from './pages/visits/VisitWizardPage';
+import { PatientSectionsDEPage } from './pages/visits/PatientSectionsDEPage';
 import { SectionAPage } from './pages/visits/SectionAPage';
 import { AncillaryHistoryPage } from './pages/visits/AncillaryHistoryPage';
 import { BirthPlanPage } from './pages/visits/BirthPlanPage';
@@ -74,6 +75,7 @@ function AppRoutes() {
         <Route path="/patients/:patientId/visits/:visitId/wizard" element={<HealthcareWorkerRoute><VisitWizardPage /></HealthcareWorkerRoute>} />
         
         {/* Sections */}
+        <Route path="/patients/:patientId/sections-d-e" element={<HealthcareWorkerRoute><PatientSectionsDEPage /></HealthcareWorkerRoute>} />
         <Route path="/patients/:patientId/section-a" element={<HealthcareWorkerRoute><SectionAPage /></HealthcareWorkerRoute>} />
         <Route path="/patients/:patientId/ancillary-history" element={<ProtectedRoute requiredModule="ancillary_history" requiredAction="view"><AncillaryHistoryPage /></ProtectedRoute>} />
         <Route path="/patients/:patientId/birth-plan" element={<ProtectedRoute requiredModule="annex_c_birth_plan" requiredAction="view"><BirthPlanPage /></ProtectedRoute>} />

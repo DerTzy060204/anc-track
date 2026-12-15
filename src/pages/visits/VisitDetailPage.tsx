@@ -1,6 +1,6 @@
 // Visit Detail Page
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Edit, Calendar, FileText, Heart, Shield, Printer, CheckCircle, AlertCircle } from 'lucide-react';
@@ -11,12 +11,23 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/ta
 import { Separator } from '../../components/ui/separator';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { Input } from '../../components/ui/input';
+import { SelectField } from '../../components/ui/select';
+import { Textarea } from '../../components/ui/textarea';
 import { patientService, visitService } from '../../services/api';
 import { formatDate, formatShortDate, getFullName, getVisitStatus, calculateFundicHeightExpected, getFundicHeightStatus, getColorForVitalSign } from '../../lib/utils';
 import { Link, useNavigate } from 'react-router-dom';
 import { VITAL_SIGNS_RANGES } from '../../constants';
 import { useAuthStore } from '../../store/authStore';
 import { toast } from '../../hooks/use-toast';
+import type { ANCVisit, RiskClassification } from '../../types';
+
+type ClinicalSectionUpdate = {
+  section: 'diagnosis' | 'plans';
+  data: Pick<Partial<ANCVisit>, 'diagnosis' | 'plansReferrals'>;
+  wasEndorsed: boolean;
+};
+
+const parseLines = (value: string) => value.split('\n').map((line) => line.trim()).filter(Boolean);
 
 export function VisitDetailPage() {
   const { patientId, visitId } = useParams<{ patientId: string; visitId: string }>();
@@ -25,6 +36,15 @@ export function VisitDetailPage() {
   const user = useAuthStore((state) => state.user);
   const [endorseDialogOpen, setEndorseDialogOpen] = useState(false);
   const [signature, setSignature] = useState(user?.name ?? '');
+  const [riskClassification, setRiskClassification] = useState<RiskClassification | ''>('');
+  const [diagnosisText, setDiagnosisText] = useState('');
+  const [highRiskFactorsText, setHighRiskFactorsText] = useState('');
+  const [labsNeededText, setLabsNeededText] = useState('');
+  const [medicationsText, setMedicationsText] = useState('');
+  const [specialInstructions, setSpecialInstructions] = useState('');
+  const [referralsText, setReferralsText] = useState('');
+  const [followUpSchedule, setFollowUpSchedule] = useState('');
+  const initializedVisitId = useRef<string | null>(null);
   
   const { data: patient } = useQuery({
     queryKey: ['patient', 'detail', patientId],
@@ -38,6 +58,54 @@ export function VisitDetailPage() {
     enabled: !!visitId,
   });
   const visit = visitResponse?.data;
+
+  useEffect(() => {
+    if (!visit || initializedVisitId.current === visit.id) return;
+    initializedVisitId.current = visit.id;
+    setRiskClassification(visit.diagnosis?.riskClassification || '');
+    setDiagnosisText(visit.diagnosis?.diagnosisText || '');
+    setHighRiskFactorsText(visit.diagnosis?.highRiskFactors.join('\n') || '');
+    setLabsNeededText(visit.plansReferrals?.labsNeeded.join('\n') || '');
+    setMedicationsText(visit.plansReferrals?.medications.join('\n') || '');
+    setSpecialInstructions(visit.plansReferrals?.specialInstructions || '');
+    setReferralsText(visit.plansReferrals?.referrals.join('\n') || '');
+    setFollowUpSchedule(visit.plansReferrals?.followUpSchedule || '');
+  }, [visit]);
+
+  const clinicalSectionsMutation = useMutation({
+    mutationFn: async (update: ClinicalSectionUpdate) => {
+      if (!user || user.role !== 'doctor' || !visitId) {
+        throw new Error('Only a signed-in doctor can update diagnosis and plans/referrals.');
+      }
+      const response = await visitService.updateClinicalSections(
+        visitId,
+        update.data,
+        user.id,
+        user.name,
+        user.role
+      );
+      if (!response.success || !response.data) {
+        throw new Error(response.error || 'Unable to save clinical details.');
+      }
+      return response.data;
+    },
+    onSuccess: async (_updatedVisit, update) => {
+      await queryClient.invalidateQueries({ queryKey: ['visit', 'detail', visitId] });
+      await queryClient.invalidateQueries({ queryKey: ['doctor', 'visits'] });
+      await queryClient.invalidateQueries({ queryKey: ['patient', 'visits', patientId] });
+      toast({
+        title: update.wasEndorsed ? 'Clinical details updated; endorsement cleared' : 'Clinical details saved',
+        description: update.wasEndorsed ? 'The visit must be endorsed again after this correction.' : undefined,
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: 'Unable to save clinical details',
+        description: error instanceof Error ? error.message : 'Please try again.',
+        variant: 'destructive',
+      });
+    },
+  });
   
   const endorseMutation = useMutation({
     mutationFn: (typedSignature: string) => {
@@ -109,6 +177,46 @@ export function VisitDetailPage() {
   }[v.visitNumber];
   
   const visitStatus = visitTarget ? getVisitStatus(v.visitNumber, v.aogByLmp) : 'on_time';
+  const canEditClinicalSections = user?.role === 'doctor';
+
+  const saveDiagnosis = () => {
+    if (!riskClassification || !diagnosisText.trim()) {
+      toast({
+        title: 'Diagnosis is incomplete',
+        description: 'Select a risk classification and enter a diagnosis before saving.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    clinicalSectionsMutation.mutate({
+      section: 'diagnosis',
+      wasEndorsed: v.status === 'endorsed',
+      data: {
+        diagnosis: {
+          riskClassification,
+          diagnosisText: diagnosisText.trim(),
+          highRiskFactors: parseLines(highRiskFactorsText),
+          doctorOverride: v.diagnosis?.doctorOverride,
+        },
+      },
+    });
+  };
+
+  const savePlans = () => {
+    clinicalSectionsMutation.mutate({
+      section: 'plans',
+      wasEndorsed: v.status === 'endorsed',
+      data: {
+        plansReferrals: {
+          labsNeeded: parseLines(labsNeededText),
+          medications: parseLines(medicationsText),
+          specialInstructions: specialInstructions.trim(),
+          referrals: parseLines(referralsText),
+          followUpSchedule: followUpSchedule.trim(),
+        },
+      },
+    });
+  };
   
   return (
     <div className="space-y-6">
@@ -595,8 +703,51 @@ export function VisitDetailPage() {
         {/* D. Diagnosis */}
         <TabsContent value="diagnosis">
           <Card>
+            <CardHeader>
+              <CardTitle>Section D. Diagnosis and Risk Classification</CardTitle>
+            </CardHeader>
             <CardContent>
-              {v.diagnosis ? (
+              {canEditClinicalSections ? (
+                <div className="space-y-4">
+                  {v.status === 'endorsed' && (
+                    <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                      Saving a correction will clear the current physician endorsement and require re-endorsement.
+                    </p>
+                  )}
+                  <SelectField
+                    label="Risk classification *"
+                    placeholder="Select risk classification"
+                    options={[
+                      { value: 'low_risk', label: 'Low Risk' },
+                      { value: 'high_risk', label: 'High Risk' },
+                    ]}
+                    value={riskClassification}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      setRiskClassification(value === 'high_risk' ? 'high_risk' : value === 'low_risk' ? 'low_risk' : '');
+                    }}
+                  />
+                  <Textarea
+                    label="Diagnosis *"
+                    value={diagnosisText}
+                    onChange={(event) => setDiagnosisText(event.target.value)}
+                    rows={4}
+                  />
+                  <Textarea
+                    label="High-risk factors (one per line)"
+                    value={highRiskFactorsText}
+                    onChange={(event) => setHighRiskFactorsText(event.target.value)}
+                    rows={3}
+                  />
+                  <Button
+                    onClick={saveDiagnosis}
+                    disabled={clinicalSectionsMutation.isPending}
+                    loading={clinicalSectionsMutation.isPending}
+                  >
+                    Save Section D
+                  </Button>
+                </div>
+              ) : v.diagnosis ? (
                 <div className="space-y-4">
                   <div className="flex items-center gap-4 p-4 rounded-lg border">
                     <Badge variant={v.diagnosis.riskClassification === 'high_risk' ? 'destructive' : 'success'} className="text-lg px-4 py-2">
@@ -629,8 +780,57 @@ export function VisitDetailPage() {
         {/* E. Plans */}
         <TabsContent value="plans">
           <Card>
+            <CardHeader>
+              <CardTitle>Section E. Plans and/or Referrals</CardTitle>
+            </CardHeader>
             <CardContent>
-              {v.plansReferrals ? (
+              {canEditClinicalSections ? (
+                <div className="space-y-4">
+                  {v.status === 'endorsed' && (
+                    <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                      Saving a correction will clear the current physician endorsement and require re-endorsement.
+                    </p>
+                  )}
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <Textarea
+                      label="Labs needed (one per line)"
+                      value={labsNeededText}
+                      onChange={(event) => setLabsNeededText(event.target.value)}
+                      rows={4}
+                    />
+                    <Textarea
+                      label="Medications (one per line)"
+                      value={medicationsText}
+                      onChange={(event) => setMedicationsText(event.target.value)}
+                      rows={4}
+                    />
+                    <Textarea
+                      label="Special instructions"
+                      value={specialInstructions}
+                      onChange={(event) => setSpecialInstructions(event.target.value)}
+                      rows={4}
+                    />
+                    <Textarea
+                      label="Referrals (one per line)"
+                      value={referralsText}
+                      onChange={(event) => setReferralsText(event.target.value)}
+                      rows={4}
+                    />
+                  </div>
+                  <Input
+                    label="Follow-up schedule"
+                    value={followUpSchedule}
+                    onChange={(event) => setFollowUpSchedule(event.target.value)}
+                  />
+                  <Button
+                    onClick={savePlans}
+                    disabled={clinicalSectionsMutation.isPending}
+                    loading={clinicalSectionsMutation.isPending}
+                  >
+                    Save Section E
+                  </Button>
+                </div>
+              ) : v.plansReferrals ? (
                 <div className="space-y-4">
                   <div>
                     <p className="text-sm text-muted-foreground mb-1">Labs Needed</p>

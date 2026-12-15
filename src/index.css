@@ -598,10 +598,54 @@
     top: 1rem;
   }
 
+  .section-de-title {
+    margin-bottom: 0.5rem;
+    border-bottom: 2px solid #111;
+    font-weight: 700;
+  }
+
+  .section-de-print-header {
+    display: none;
+  }
+
+  .section-de-table {
+    width: 100%;
+    min-width: 1100px;
+    table-layout: fixed;
+    border-collapse: collapse;
+    font-size: 0.75rem;
+  }
+
+  .section-de-table th,
+  .section-de-table td {
+    border: 1px solid #9ca3af;
+    padding: 0.5rem;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+
+  .section-de-table th:first-child {
+    width: 15%;
+    text-align: left;
+  }
+
+  .section-de-visit-link {
+    display: block;
+    margin-top: 0.25rem;
+    font-size: 0.7rem;
+    font-weight: 400;
+    text-decoration: underline;
+  }
+
   /* Print styles */
   @media print {
     @page {
       margin: 12mm;
+    }
+
+    @page sectionDE {
+      size: landscape;
+      margin: 8mm;
     }
 
     .no-print {
@@ -670,6 +714,76 @@
       display: grid !important;
       grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
       gap: 8px !important;
+    }
+
+    .section-de-print {
+      page: sectionDE;
+      width: 100% !important;
+      max-width: none !important;
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+
+    .section-de-print .overflow-x-auto {
+      overflow: visible !important;
+    }
+
+    .section-de-header {
+      margin-bottom: 5mm;
+      text-align: center;
+    }
+
+    .section-de-print-header {
+      display: block !important;
+      margin-bottom: 5mm;
+      text-align: center;
+      font-size: 8pt;
+    }
+
+    .section-de-print-header h1 {
+      font-size: 14pt;
+      font-weight: 700;
+    }
+
+    .section-de-title {
+      display: none;
+    }
+
+    .section-de-page-break {
+      break-before: page;
+      page-break-before: always;
+    }
+
+    .section-de-table {
+      width: 100% !important;
+      min-width: 0 !important;
+      table-layout: fixed;
+      border-collapse: collapse;
+      font-size: 7pt;
+    }
+
+    .section-de-table th,
+    .section-de-table td {
+      border: 1px solid #111 !important;
+      padding: 2mm !important;
+      vertical-align: top;
+      overflow-wrap: anywhere;
+    }
+
+    .section-de-table tr {
+      break-inside: avoid;
+    }
+
+    .section-de-writing-row td {
+      height: 45mm;
+    }
+
+    .section-de-signature-row td {
+      height: 14mm;
+    }
+
+    .section-de-visit-link {
+      display: none !important;
     }
   }
 }

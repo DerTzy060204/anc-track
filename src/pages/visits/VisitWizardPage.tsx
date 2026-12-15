@@ -174,6 +174,10 @@ export function VisitWizardPage() {
   const onSubmit = async (data: WizardFormData) => {
     setIsSubmitting(true);
     try {
+      if (!user || !visitId || !patientId) {
+        throw new Error('Visit and signed-in user are required to complete this visit.');
+      }
+
       // Merge all step data
       const mergedData = {
         ...data.vitals,
@@ -181,15 +185,34 @@ export function VisitWizardPage() {
         ...data.warning,
         ...data.ros,
         updatedAt: new Date().toISOString(),
-        updatedBy: user?.id,
+        updatedBy: user.id,
       };
       
-      await visitService.update(visitId!, mergedData, user?.id || '', user?.name || '', 'healthcare_worker');
+      const updateResponse = await visitService.update(visitId, mergedData, user.id, user.name, user.role);
+      if (!updateResponse.success || !updateResponse.data) {
+        throw new Error(updateResponse.error || 'Unable to save visit details.');
+      }
+
+      if (user.role === 'healthcare_worker') {
+        const signatureResponse = await visitService.addHcwSignature(visitId, user.id, user.name, user.name);
+        if (!signatureResponse.success) {
+          throw new Error(signatureResponse.error || 'Unable to record the healthcare worker signature.');
+        }
+      }
+
+      const completeResponse = await visitService.complete(visitId, user.id, user.name, user.role);
+      if (!completeResponse.success || !completeResponse.data) {
+        throw new Error(completeResponse.error || 'Unable to complete the visit.');
+      }
       
       toast({ title: 'Visit saved successfully' });
       navigate(`/patients/${patientId}/visits/${visitId}`);
-    } catch {
-      toast({ title: 'Failed to save visit', variant: 'destructive' });
+    } catch (error) {
+      toast({
+        title: 'Failed to save visit',
+        description: error instanceof Error ? error.message : 'An unexpected error occurred.',
+        variant: 'destructive',
+      });
     } finally {
       setIsSubmitting(false);
     }

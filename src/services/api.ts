@@ -664,7 +664,15 @@ export const visitService = {
     if (index === -1) return { data: null, error: 'Visit not found', success: false };
     
     const oldVisit = { ...visits[index] };
-    const updated = { ...visits[index], ...data, updatedAt: generateTimestamp(), updatedBy: userId };
+    const clinicalSectionsChanged = data.diagnosis !== undefined || data.plansReferrals !== undefined;
+    const reopenForClinicalCorrection = oldVisit.status === 'endorsed' && clinicalSectionsChanged;
+    const updated = {
+      ...visits[index],
+      ...data,
+      ...(reopenForClinicalCorrection ? { status: 'completed' as const, endorsedByDoctor: undefined } : {}),
+      updatedAt: generateTimestamp(),
+      updatedBy: userId,
+    };
     visits[index] = updated;
     setStorage(STORAGE_KEYS.VISITS, visits);
     
@@ -680,6 +688,22 @@ export const visitService = {
     });
     
     return { data: updated, error: null, success: true };
+  },
+
+  async updateClinicalSections(
+    id: string,
+    data: Pick<Partial<ANCVisit>, 'diagnosis' | 'plansReferrals'>,
+    userId: string,
+    userName: string,
+    userRole: UserRole
+  ): Promise<ApiResponse<ANCVisit>> {
+    if (userRole !== 'doctor') {
+      return { data: null, error: 'Only doctors can update diagnosis and plans/referrals', success: false };
+    }
+    if (data.diagnosis === undefined && data.plansReferrals === undefined) {
+      return { data: null, error: 'No diagnosis or plans/referrals were provided', success: false };
+    }
+    return this.update(id, data, userId, userName, userRole);
   },
 
   async complete(id: string, userId: string, userName: string, userRole: UserRole): Promise<ApiResponse<ANCVisit>> {

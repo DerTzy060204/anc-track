@@ -168,6 +168,12 @@ export function PatientDetailPage() {
                     </Link>
                   </Button>
                   <Button asChild variant="outline" className="w-full justify-start">
+                    <Link to={`/patients/${p.id}/sections-d-e`}>
+                      <FileText className="mr-2 h-4 w-4" />
+                      Sections D &amp; E: Diagnosis and Plans
+                    </Link>
+                  </Button>
+                  <Button asChild variant="outline" className="w-full justify-start">
                     <Link to={`/patients/${p.id}/ancillary-history`}>
                       <Settings className="mr-2 h-4 w-4" />
                       Ancillary History
