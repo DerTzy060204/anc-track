@@ -18,13 +18,13 @@ export function PatientDetailPage() {
   const navigate = useNavigate();
   
   const { data: patient, isLoading } = useQuery({
-    queryKey: ['patient', 'detail', id],
+    queryKey: ['patient', 'detail', id, 'response'],
     queryFn: () => patientService.getById(id!),
     enabled: !!id,
   });
   
   const { data: visits } = useQuery({
-    queryKey: ['patient', 'visits', id],
+    queryKey: ['patient', 'visits', id, 'response'],
     queryFn: () => visitService.getAll({ patientId: id || '' }),
     enabled: !!id,
   });
