@@ -458,7 +458,7 @@ export function PatientRegistrationPage() {
         <div className="flex items-center gap-2">
           {isEditing && id && (
             <Button asChild type="button" variant="outline">
-              <Link to={`/patients/${id}/registration-ancillary/print`}>
+              <Link to={ROUTES.REGISTRATION_ANCILLARY_PRINT.replace(':patientId', id)}>
                 <Printer className="mr-2 h-4 w-4" />
                 Print Forms
               </Link>

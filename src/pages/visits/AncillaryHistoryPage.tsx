@@ -19,6 +19,7 @@ import { patientService } from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
 import { toast } from '../../hooks/use-toast';
 import { cn } from '../../lib/utils';
+import { ROUTES } from '../../constants';
 import type { AncillaryHistory } from '../../types';
 
 // Add smoking/alcohol/substance options to constants
@@ -358,7 +359,7 @@ export function AncillaryHistoryPage() {
         <div className="flex items-center gap-2">
           {patientId && !isPatient && (
             <Button asChild type="button" variant="outline" size="sm">
-              <Link to={`/patients/${patientId}/registration-ancillary/print`}>
+              <Link to={ROUTES.REGISTRATION_ANCILLARY_PRINT.replace(':patientId', patientId)}>
                 <Printer className="mr-2 h-4 w-4" />
                 Print Forms
               </Link>

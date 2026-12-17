@@ -160,73 +160,73 @@ export function PatientDetailPage() {
                 </CardHeader>
                 <CardContent className="space-y-2">
                   <Button asChild variant="outline" className="h-auto min-h-12 w-full justify-start whitespace-normal py-3 text-left">
-                    <Link to={`/patients/${p.id}/visits/new`}>
+                    <Link to={ROUTES.VISIT_NEW.replace(':patientId', p.id)}>
                       <Plus className="mr-2 h-4 w-4 shrink-0" />
                       New ANC Visit
                     </Link>
                   </Button>
                   <Button asChild variant="outline" className="h-auto min-h-12 w-full justify-start whitespace-normal py-3 text-left">
-                    <Link to={`/patients/${p.id}/section-a`}>
+                    <Link to={ROUTES.SECTION_A.replace(':patientId', p.id)}>
                       <FileText className="mr-2 h-4 w-4 shrink-0" />
                       Section A: OB-Gyne History
                     </Link>
                   </Button>
                   <Button asChild variant="outline" className="h-auto min-h-12 w-full justify-start whitespace-normal py-3 text-left">
-                    <Link to={`/patients/${p.id}/section-a/print`}>
+                    <Link to={ROUTES.SECTION_A_PRINT.replace(':patientId', p.id)}>
                       <FileText className="mr-2 h-4 w-4 shrink-0" />
                       Print Section A
                     </Link>
                   </Button>
                   <Button asChild variant="outline" className="h-auto min-h-12 w-full justify-start whitespace-normal py-3 text-left">
-                    <Link to={`/patients/${p.id}/sections-b`}>
+                    <Link to={ROUTES.SECTIONS_B.replace(':patientId', p.id)}>
                       <FileText className="mr-2 h-4 w-4 shrink-0" />
                       Sections B.1–B.3: General Survey and Warning Signs
                     </Link>
                   </Button>
                   <Button asChild variant="outline" className="h-auto min-h-12 w-full justify-start whitespace-normal py-3 text-left">
-                    <Link to={`/patients/${p.id}/sections-c`}>
+                    <Link to={ROUTES.SECTIONS_C.replace(':patientId', p.id)}>
                       <FileText className="mr-2 h-4 w-4 shrink-0" />
                       Section C: Abdominal and Physical Exam
                     </Link>
                   </Button>
                   <Button asChild variant="outline" className="h-auto min-h-12 w-full justify-start whitespace-normal py-3 text-left">
-                    <Link to={`/patients/${p.id}/review-of-systems`}>
+                    <Link to={ROUTES.REVIEW_OF_SYSTEMS.replace(':patientId', p.id)}>
                       <FileText className="mr-2 h-4 w-4 shrink-0" />
                       Section B.4: Review of Systems
                     </Link>
                   </Button>
                   <Button asChild variant="outline" className="h-auto min-h-12 w-full justify-start whitespace-normal py-3 text-left">
-                    <Link to={`/patients/${p.id}/sections-d-e`}>
+                    <Link to={ROUTES.SECTIONS_D_E.replace(':patientId', p.id)}>
                       <FileText className="mr-2 h-4 w-4 shrink-0" />
                       Sections D &amp; E: Diagnosis and Plans
                     </Link>
                   </Button>
                   <Button asChild variant="outline" className="h-auto min-h-12 w-full justify-start whitespace-normal py-3 text-left">
-                    <Link to={`/patients/${p.id}/ancillary-history`}>
+                    <Link to={ROUTES.ANCILLARY_HISTORY.replace(':patientId', p.id)}>
                       <Settings className="mr-2 h-4 w-4 shrink-0" />
                       Ancillary History
                     </Link>
                   </Button>
                   <Button asChild variant="outline" className="h-auto min-h-12 w-full justify-start whitespace-normal py-3 text-left">
-                    <Link to={`/patients/${p.id}/registration-ancillary/print`}>
+                    <Link to={ROUTES.REGISTRATION_ANCILLARY_PRINT.replace(':patientId', p.id)}>
                       <FileText className="mr-2 h-4 w-4 shrink-0" />
                       Print Patient &amp; Ancillary Forms
                     </Link>
                   </Button>
                   <Button asChild variant="outline" className="h-auto min-h-12 w-full justify-start whitespace-normal py-3 text-left">
-                    <Link to={`/patients/${p.id}/birth-plan`}>
+                    <Link to={ROUTES.BIRTH_PLAN.replace(':patientId', p.id)}>
                       <Baby className="mr-2 h-4 w-4 shrink-0" />
                       Birth Plan
                     </Link>
                   </Button>
                   <Button asChild variant="outline" className="h-auto min-h-12 w-full justify-start whitespace-normal py-3 text-left">
-                    <Link to={`/patients/${p.id}/annex-a`}>
+                    <Link to={ROUTES.ANNEX_A.replace(':patientId', p.id)}>
                       <FileText className="mr-2 h-4 w-4 shrink-0" />
                       Annex A: Plans &amp; Screening
                     </Link>
                   </Button>
                   <Button asChild variant="outline" className="h-auto min-h-12 w-full justify-start whitespace-normal py-3 text-left">
-                    <Link to={`/patients/${p.id}/annex-b`}>
+                    <Link to={ROUTES.ANNEX_B.replace(':patientId', p.id)}>
                       <FileText className="mr-2 h-4 w-4 shrink-0" />
                       Lab Results (Annex B)
                     </Link>

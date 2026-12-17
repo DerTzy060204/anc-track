@@ -599,8 +599,14 @@ export const ROUTES = {
   
   // Sections
   SECTION_A: '/patients/:patientId/section-a',
+  SECTION_A_PRINT: '/patients/:patientId/section-a/print',
+  SECTIONS_B: '/patients/:patientId/sections-b',
+  SECTIONS_C: '/patients/:patientId/sections-c',
+  REVIEW_OF_SYSTEMS: '/patients/:patientId/review-of-systems',
+  SECTIONS_D_E: '/patients/:patientId/sections-d-e',
   ANCILLARY_HISTORY: '/patients/:patientId/ancillary-history',
   BIRTH_PLAN: '/patients/:patientId/birth-plan',
+  REGISTRATION_ANCILLARY_PRINT: '/patients/:patientId/registration-ancillary/print',
   
   // Annexes
   ANNEX_A: '/patients/:patientId/annex-a',

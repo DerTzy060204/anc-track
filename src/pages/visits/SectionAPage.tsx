@@ -26,6 +26,7 @@ import {
   BIRTH_ATTENDANT_OPTIONS,
   CONTRACEPTIVE_METHODS,
   BLOOD_TYPE_OPTIONS,
+  ROUTES,
 } from '../../constants';
 
 // Schemas
@@ -365,7 +366,7 @@ export function SectionAPage() {
         <div className="flex items-center gap-2">
           {patientId && (
             <Button asChild variant="outline">
-              <Link to={`/patients/${patientId}/section-a/print`}>
+              <Link to={ROUTES.SECTION_A_PRINT.replace(':patientId', patientId)}>
                 <Printer className="mr-2 h-4 w-4" />
                 Print saved Section A
               </Link>

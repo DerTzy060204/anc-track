@@ -73,8 +73,8 @@ function AppRoutes() {
         {/* Patients */}
         <Route path="/patients" element={<HealthcareWorkerRoute><PatientsListPage /></HealthcareWorkerRoute>} />
         <Route path="/patients/new" element={<HealthcareWorkerRoute><PatientRegistrationPage /></HealthcareWorkerRoute>} />
-        <Route path="/patients/:id" element={<ProtectedRoute requiredModule="patient_registration" requiredAction="view"><PatientDetailPage /></ProtectedRoute>} />
-        <Route path="/patients/:id/edit" element={<HealthcareWorkerRoute><PatientRegistrationPage /></HealthcareWorkerRoute>} />
+        
+        {/* Patient sub-routes (must come before /patients/:id to avoid greedy matching) */}
         <Route path="/patients/:patientId/registration-ancillary/print" element={<HealthcareWorkerRoute><PatientRegistrationAncillaryPrintPage /></HealthcareWorkerRoute>} />
         
         {/* Visits */}
@@ -97,6 +97,10 @@ function AppRoutes() {
         <Route path="/patients/:patientId/annex-a" element={<ProtectedRoute requiredModule="annex_a_screening" requiredAction="view"><AnnexAPage /></ProtectedRoute>} />
         <Route path="/patients/:patientId/annex-b" element={<ProtectedRoute requiredModule="annex_b_labs" requiredAction="view"><AnnexBPage /></ProtectedRoute>} />
         <Route path="/patients/:patientId/annex-c" element={<ProtectedRoute requiredModule="annex_c_birth_plan" requiredAction="view"><AnnexCPage /></ProtectedRoute>} />
+        
+        {/* Patient detail and edit (must come last among patient routes) */}
+        <Route path="/patients/:id" element={<ProtectedRoute requiredModule="patient_registration" requiredAction="view"><PatientDetailPage /></ProtectedRoute>} />
+        <Route path="/patients/:id/edit" element={<HealthcareWorkerRoute><PatientRegistrationPage /></HealthcareWorkerRoute>} />
         
         {/* Settings */}
         <Route path="/settings" element={<AdminRoute><SettingsPage /></AdminRoute>} />
