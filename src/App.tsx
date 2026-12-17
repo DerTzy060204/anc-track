@@ -19,6 +19,7 @@ import { PatientRegistrationPage } from './pages/patients/PatientRegistrationPag
 import { PatientRegistrationAncillaryPrintPage } from './pages/patients/PatientRegistrationAncillaryPrintPage';
 import { VisitDetailPage } from './pages/visits/VisitDetailPage';
 import { VisitWizardPage } from './pages/visits/VisitWizardPage';
+import { NewVisitPage } from './pages/visits/NewVisitPage';
 import { PatientSectionsBPage } from './pages/visits/PatientSectionsBPage';
 import { PatientSectionsCPage } from './pages/visits/PatientSectionsCPage';
 import { PatientReviewOfSystemsPage } from './pages/visits/PatientReviewOfSystemsPage';
@@ -77,6 +78,7 @@ function AppRoutes() {
         <Route path="/patients/:patientId/registration-ancillary/print" element={<HealthcareWorkerRoute><PatientRegistrationAncillaryPrintPage /></HealthcareWorkerRoute>} />
         
         {/* Visits */}
+        <Route path="/patients/:patientId/visits/new" element={<HealthcareWorkerRoute><NewVisitPage /></HealthcareWorkerRoute>} />
         <Route path="/patients/:patientId/visits/:visitId" element={<ProtectedRoute requiredModule="visit_engine" requiredAction="view"><VisitDetailPage /></ProtectedRoute>} />
         <Route path="/patients/:patientId/visits/:visitId/edit" element={<HealthcareWorkerRoute><VisitDetailPage /></HealthcareWorkerRoute>} />
         <Route path="/patients/:patientId/visits/:visitId/wizard" element={<HealthcareWorkerRoute><VisitWizardPage /></HealthcareWorkerRoute>} />

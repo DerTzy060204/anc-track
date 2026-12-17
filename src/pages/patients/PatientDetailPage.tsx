@@ -49,7 +49,7 @@ export function PatientDetailPage() {
     );
   }
   
-  if (!patient) {
+  if (!patient?.success || !patient.data) {
     return (
       <div className="text-center py-12">
         <p className="text-muted-foreground">Patient not found</p>
@@ -119,8 +119,12 @@ export function PatientDetailPage() {
                     {p.info.age >= 35 && <Badge variant="destructive">Advanced Maternal Age</Badge>}
                     {p.info.age <= 19 && <Badge variant="destructive">Teenage Pregnancy</Badge>}
                   </div>
-                  <p className="text-muted-foreground">{p.info.age} years old • {p.info.civilStatus.replace('_', ' ')}</p>
-                  <p className="text-sm text-muted-foreground">{formatAddress(p.info.currentAddress)}</p>
+                  <p className="text-muted-foreground">
+                    {p.info.age} years old • {p.info.civilStatus?.replace('_', ' ') || 'Civil status not recorded'}
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    {p.info.currentAddress ? formatAddress(p.info.currentAddress) : 'Address not recorded'}
+                  </p>
                 </div>
               </div>
               
@@ -155,75 +159,75 @@ export function PatientDetailPage() {
                   <CardTitle className="text-sm">Quick Actions</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2">
-                  <Button asChild variant="outline" className="w-full justify-start">
+                  <Button asChild variant="outline" className="h-auto min-h-12 w-full justify-start whitespace-normal py-3 text-left">
                     <Link to={`/patients/${p.id}/visits/new`}>
-                      <Plus className="mr-2 h-4 w-4" />
+                      <Plus className="mr-2 h-4 w-4 shrink-0" />
                       New ANC Visit
                     </Link>
                   </Button>
-                  <Button asChild variant="outline" className="w-full justify-start">
+                  <Button asChild variant="outline" className="h-auto min-h-12 w-full justify-start whitespace-normal py-3 text-left">
                     <Link to={`/patients/${p.id}/section-a`}>
-                      <FileText className="mr-2 h-4 w-4" />
+                      <FileText className="mr-2 h-4 w-4 shrink-0" />
                       Section A: OB-Gyne History
                     </Link>
                   </Button>
-                  <Button asChild variant="outline" className="w-full justify-start">
+                  <Button asChild variant="outline" className="h-auto min-h-12 w-full justify-start whitespace-normal py-3 text-left">
                     <Link to={`/patients/${p.id}/section-a/print`}>
-                      <FileText className="mr-2 h-4 w-4" />
+                      <FileText className="mr-2 h-4 w-4 shrink-0" />
                       Print Section A
                     </Link>
                   </Button>
-                  <Button asChild variant="outline" className="w-full justify-start">
+                  <Button asChild variant="outline" className="h-auto min-h-12 w-full justify-start whitespace-normal py-3 text-left">
                     <Link to={`/patients/${p.id}/sections-b`}>
-                      <FileText className="mr-2 h-4 w-4" />
+                      <FileText className="mr-2 h-4 w-4 shrink-0" />
                       Sections B.1–B.3: General Survey and Warning Signs
                     </Link>
                   </Button>
-                  <Button asChild variant="outline" className="w-full justify-start">
+                  <Button asChild variant="outline" className="h-auto min-h-12 w-full justify-start whitespace-normal py-3 text-left">
                     <Link to={`/patients/${p.id}/sections-c`}>
-                      <FileText className="mr-2 h-4 w-4" />
+                      <FileText className="mr-2 h-4 w-4 shrink-0" />
                       Section C: Abdominal and Physical Exam
                     </Link>
                   </Button>
-                  <Button asChild variant="outline" className="w-full justify-start">
+                  <Button asChild variant="outline" className="h-auto min-h-12 w-full justify-start whitespace-normal py-3 text-left">
                     <Link to={`/patients/${p.id}/review-of-systems`}>
-                      <FileText className="mr-2 h-4 w-4" />
+                      <FileText className="mr-2 h-4 w-4 shrink-0" />
                       Section B.4: Review of Systems
                     </Link>
                   </Button>
-                  <Button asChild variant="outline" className="w-full justify-start">
+                  <Button asChild variant="outline" className="h-auto min-h-12 w-full justify-start whitespace-normal py-3 text-left">
                     <Link to={`/patients/${p.id}/sections-d-e`}>
-                      <FileText className="mr-2 h-4 w-4" />
+                      <FileText className="mr-2 h-4 w-4 shrink-0" />
                       Sections D &amp; E: Diagnosis and Plans
                     </Link>
                   </Button>
-                  <Button asChild variant="outline" className="w-full justify-start">
+                  <Button asChild variant="outline" className="h-auto min-h-12 w-full justify-start whitespace-normal py-3 text-left">
                     <Link to={`/patients/${p.id}/ancillary-history`}>
-                      <Settings className="mr-2 h-4 w-4" />
+                      <Settings className="mr-2 h-4 w-4 shrink-0" />
                       Ancillary History
                     </Link>
                   </Button>
-                  <Button asChild variant="outline" className="w-full justify-start">
+                  <Button asChild variant="outline" className="h-auto min-h-12 w-full justify-start whitespace-normal py-3 text-left">
                     <Link to={`/patients/${p.id}/registration-ancillary/print`}>
-                      <FileText className="mr-2 h-4 w-4" />
+                      <FileText className="mr-2 h-4 w-4 shrink-0" />
                       Print Patient &amp; Ancillary Forms
                     </Link>
                   </Button>
-                  <Button asChild variant="outline" className="w-full justify-start">
+                  <Button asChild variant="outline" className="h-auto min-h-12 w-full justify-start whitespace-normal py-3 text-left">
                     <Link to={`/patients/${p.id}/birth-plan`}>
-                      <Baby className="mr-2 h-4 w-4" />
+                      <Baby className="mr-2 h-4 w-4 shrink-0" />
                       Birth Plan
                     </Link>
                   </Button>
-                  <Button asChild variant="outline" className="w-full justify-start">
+                  <Button asChild variant="outline" className="h-auto min-h-12 w-full justify-start whitespace-normal py-3 text-left">
                     <Link to={`/patients/${p.id}/annex-a`}>
-                      <FileText className="mr-2 h-4 w-4" />
+                      <FileText className="mr-2 h-4 w-4 shrink-0" />
                       Annex A: Plans &amp; Screening
                     </Link>
                   </Button>
-                  <Button asChild variant="outline" className="w-full justify-start">
+                  <Button asChild variant="outline" className="h-auto min-h-12 w-full justify-start whitespace-normal py-3 text-left">
                     <Link to={`/patients/${p.id}/annex-b`}>
-                      <FileText className="mr-2 h-4 w-4" />
+                      <FileText className="mr-2 h-4 w-4 shrink-0" />
                       Lab Results (Annex B)
                     </Link>
                   </Button>
@@ -397,7 +401,7 @@ export function PatientDetailPage() {
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">Civil Status</p>
-                    <p className="font-medium">{p.info.civilStatus.replace('_', ' ')}</p>
+                    <p className="font-medium">{p.info.civilStatus?.replace('_', ' ') || 'Not recorded'}</p>
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">Contact</p>
@@ -413,15 +417,15 @@ export function PatientDetailPage() {
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">Religion</p>
-                    <p className="font-medium">{p.info.religion.replace('_', ' ')}</p>
+                    <p className="font-medium">{p.info.religion?.replace('_', ' ') || 'Not recorded'}</p>
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">Employment</p>
-                    <p className="font-medium">{p.info.employmentStatus.replace('_', ' ')} - {p.info.occupation || 'N/A'}</p>
+                    <p className="font-medium">{p.info.employmentStatus?.replace('_', ' ') || 'Not recorded'} - {p.info.occupation || 'N/A'}</p>
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">Education</p>
-                    <p className="font-medium">{p.info.educationLevel.replace('_', ' ')}</p>
+                    <p className="font-medium">{p.info.educationLevel?.replace('_', ' ') || 'Not recorded'}</p>
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">PhilHealth</p>
