@@ -116,6 +116,20 @@ export const authApi = {
     });
     return result.user;
   },
+
+  async requestPasswordReset(email: string): Promise<{ message: string }> {
+    return request<{ message: string }>('/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }, false);
+  },
+
+  async resetPassword(token: string, newPassword: string): Promise<{ message: string }> {
+    return request<{ message: string }>('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ token, newPassword }),
+    }, false);
+  },
 };
 
 export interface UserListParams {

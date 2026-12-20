@@ -27,6 +27,7 @@ A comprehensive digital health record system that digitizes the Philippine **Ant
 
 ### Key Features
 - ✅ Audit logging for all actions (create, read, update, delete, print)
+- ✅ Email-based password recovery with expiring, single-use reset links
 - ✅ Digital signatures for HCW "Seen by" and Doctor "Endorsed by"
 - ✅ Auto-save drafts with optimistic locking
 - ✅ Risk factor flagging and targeted screening suggestions
@@ -47,7 +48,8 @@ A comprehensive digital health record system that digitizes the Philippine **Ant
 1. Install Node.js 20+ and npm.
 2. From `anc-track`, run `npm ci`.
 3. Copy `.env.example` to `.env`. Set a unique `JWT_ACCESS_SECRET` with at least 32 characters and replace all five `SEED_*_PASSWORD` placeholders with distinct passwords (at least 12 characters, including uppercase, lowercase, a number, and a symbol). The variable names are not the passwords.
-4. Apply the checked-in SQLite migration and seed the development database:
+4. To enable password recovery, configure `PUBLIC_APP_URL` and the SMTP settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_FROM`, and, when required by your provider, `SMTP_USER` and `SMTP_PASSWORD`). Never commit real mail credentials.
+5. Apply the checked-in SQLite migration and seed the development database:
 
    ```powershell
    npm run db:migrate
@@ -122,6 +124,7 @@ prisma/               # SQLite schema, migrations, and seed script
 ### Authentication & RBAC
 - [ ] Sign in with each seeded role account and change its initial password
 - [ ] Verify role-based redirects to correct dashboard
+- [ ] Request a password reset and confirm the email link expires and can only be used once
 - [ ] Test ProtectedRoute blocks unauthorized access
 - [ ] Verify component-level permission guards
 - [ ] Test server-side authorization and patient ownership checks
@@ -195,7 +198,7 @@ prisma/               # SQLite schema, migrations, and seed script
 
 ## API and permissions
 
-The Express API currently provides login/refresh/logout, forced password changes, user and facility administration, settings, audit-log queries/exports, and patient record reads. Clinical data CRUD is being moved from browser storage in subsequent gated phases. See [PERMISSIONS.md](./PERMISSIONS.md) for role boundaries and current coverage.
+The Express API currently provides login/refresh/logout, password recovery, forced password changes, user and facility administration, settings, audit-log queries/exports, and patient record reads. Clinical data CRUD is being moved from browser storage in subsequent gated phases. See [PERMISSIONS.md](./PERMISSIONS.md) for role boundaries and current coverage.
 
 Useful commands: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, `npm run db:migrate`, and `npm run seed`.
 

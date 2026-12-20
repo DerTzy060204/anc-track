@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Search, Edit, User, MoreHorizontal, UserCheck, UserX } from 'lucide-react';
+import { Plus, Search, Edit, User, MoreHorizontal, UserCheck, UserX, Eye, EyeOff } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
@@ -32,6 +32,7 @@ const userSchema = z.object({
   patientId: z.string().optional(),
   password: z.string()
     .min(12, 'Password must be at least 12 characters.')
+    .max(128, 'Password must not exceed 128 characters.')
     .regex(/[a-z]/, 'Include a lowercase letter.')
     .regex(/[A-Z]/, 'Include an uppercase letter.')
     .regex(/[0-9]/, 'Include a number.')
@@ -60,6 +61,7 @@ export function UserManagementPage() {
   const [page, setPage] = useState(1);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<UserRecord | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
   const queryClient = useQueryClient();
   
   const { data, isLoading } = useQuery({
@@ -172,6 +174,7 @@ export function UserManagementPage() {
   
   const openCreateDialog = () => {
     setEditingUser(null);
+    setShowPassword(false);
     reset({
       email: '',
       name: '',
@@ -188,6 +191,7 @@ export function UserManagementPage() {
   
   const openEditDialog = (user: UserRecord) => {
     setEditingUser(user);
+    setShowPassword(false);
     reset({
       email: user.email,
       name: user.name,
@@ -399,6 +403,7 @@ export function UserManagementPage() {
             <SelectField
               label="Role *"
               options={ROLE_OPTIONS}
+              value={watch('role')}
               {...register('role')}
               error={errors.role?.message}
             />
@@ -418,33 +423,42 @@ export function UserManagementPage() {
               />
             )}
             <Input label="Facility ID" {...register('facilityId')} placeholder="Optional" />
-            {!editingUser && (
+            <div className="relative">
               <Input
-                label="Password *"
-                type="password"
+                label={editingUser ? 'New Password (leave blank to keep current)' : 'Password *'}
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                helperText="Use at least 12 characters with uppercase and lowercase letters, a number, and a symbol."
+                className="pr-10"
                 {...register('password')}
                 error={errors.password?.message}
               />
-            )}
-            {editingUser && (
-              <Input
-                label="New Password (leave blank to keep current)"
-                type="password"
-                {...register('password')}
-              />
-            )}
+              <button
+                type="button"
+                className="absolute right-3 top-9 rounded p-1 text-neutral-600 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-neutral-300 dark:hover:text-white"
+                onClick={() => setShowPassword((visible) => !visible)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-pressed={showPassword}
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
             <div className="flex items-center gap-2">
               <Checkbox
                 checked={watch('isActive')}
                 onCheckedChange={(checked) => setValue('isActive', checked === true)}
               />
-              <Label>Active</Label>
+              <Label className="text-neutral-800 dark:text-neutral-200">Active</Label>
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
+              <Button
+                type="submit"
+                loading={createMutation.isPending || updateMutation.isPending}
+                disabled={createMutation.isPending || updateMutation.isPending}
+              >
                 {editingUser ? 'Update' : 'Create'} User
               </Button>
             </DialogFooter>

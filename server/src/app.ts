@@ -46,6 +46,22 @@ app.use('/api/auth/login', rateLimit({
   message: { error: 'Too many sign-in attempts. Try again later.', code: 'rate_limited' },
 }));
 
+app.use('/api/auth/forgot-password', rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Too many password reset requests. Try again later.', code: 'rate_limited' },
+}));
+
+app.use('/api/auth/reset-password', rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Too many password reset attempts. Try again later.', code: 'rate_limited' },
+}));
+
 app.use('/api/auth', authRouter);
 app.use('/api/users', usersRouter);
 app.use('/api/facilities', facilitiesRouter);

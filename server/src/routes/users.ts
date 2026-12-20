@@ -7,6 +7,7 @@ import { prisma } from '../db.js';
 import { asyncHandler, HttpError } from '../http.js';
 import { authorize, requireAuth } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
+import { invalidatePasswordResetTokens } from '../passwordResetTokens.js';
 
 const router = Router();
 const passwordSchema = z.string()
@@ -223,6 +224,9 @@ router.patch('/:id', authorize('edit', 'user_management'), validateBody(updateUs
       data: updateData,
       select: userFields,
     });
+    if (body.password || body.email !== undefined || body.isActive === false) {
+      await invalidatePasswordResetTokens(user.id);
+    }
     if (body.password || body.isActive === false) {
       await prisma.session.updateMany({
         where: {
@@ -260,6 +264,7 @@ router.post('/:id/reset-password', authorize('edit', 'user_management'), validat
     where: { id: user.id },
     data: { passwordHash: await bcrypt.hash(password, 12), mustChangePassword: true },
   });
+  await invalidatePasswordResetTokens(user.id);
   await prisma.session.updateMany({
     where: {
       userId: user.id,

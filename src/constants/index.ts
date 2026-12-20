@@ -576,6 +576,7 @@ export const ROUTES = {
   LOGIN: '/login',
   LOGOUT: '/logout',
   FORGOT_PASSWORD: '/forgot-password',
+  RESET_PASSWORD: '/reset-password',
   
   // Dashboards
   DASHBOARD_ADMIN: '/dashboard/admin',

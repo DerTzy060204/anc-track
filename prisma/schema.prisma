@@ -44,6 +44,7 @@ model User {
   facility              Facility?      @relation(fields: [facilityId], references: [id], onDelete: SetNull)
   patientProfile        Patient?       @relation("PatientAccount")
   sessions              Session[]
+  passwordResetTokens   PasswordResetToken[]
   auditLogs             AuditLog[]
   notifications         Notification[]
   createdPatients       Patient[]      @relation("PatientCreator")
@@ -54,6 +55,17 @@ model User {
 
   @@index([facilityId])
   @@index([role, isActive])
+}
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
 }
 
 model Session {

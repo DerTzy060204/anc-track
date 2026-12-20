@@ -16,8 +16,8 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      'flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1',
-      error && 'border-destructive focus:ring-destructive',
+      'flex h-10 w-full items-center justify-between rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 ring-offset-background placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:border-neutral-600 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-400 [&>span]:line-clamp-1',
+      error && 'border-danger-500 focus:ring-danger-500',
       className
     )}
     {...props}
@@ -176,7 +176,7 @@ export const SelectField = React.forwardRef<HTMLDivElement, SelectProps>(
     return (
       <div ref={ref} className="w-full">
         {label && (
-          <label htmlFor={selectId} className="block text-sm font-medium text-gray-700 mb-1">
+          <label htmlFor={selectId} className="mb-1 block text-sm font-medium text-neutral-700 dark:text-neutral-200">
             {label}
             {required && <span className="text-red-500 ml-1" aria-hidden="true">*</span>}
           </label>
@@ -200,12 +200,12 @@ export const SelectField = React.forwardRef<HTMLDivElement, SelectProps>(
           </SelectContent>
         </Select>
         {error && (
-          <p id={errorId} className="mt-1 text-sm text-destructive" role="alert">
+          <p id={errorId} className="mt-1 text-sm text-danger-700 dark:text-danger-300" role="alert">
             {error}
           </p>
         )}
         {helperText && !error && (
-          <p id={helperId} className="mt-1 text-sm text-muted-foreground">
+          <p id={helperId} className="mt-1 text-sm text-neutral-600 dark:text-neutral-300">
             {helperText}
           </p>
         )}

@@ -8,6 +8,8 @@ import { prisma } from '../db.js';
 import { asyncHandler, HttpError } from '../http.js';
 import { requireAuth, signAccessToken } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
+import { isPasswordResetEmailConfigured, sendPasswordResetEmail } from '../passwordResetEmail.js';
+import { invalidatePasswordResetTokens } from '../passwordResetTokens.js';
 
 const router = Router();
 const refreshCookie = 'anc_refresh';
@@ -23,6 +25,15 @@ const strongPassword = z.string()
 const loginSchema = z.object({
   email: z.string().email().max(254),
   password: z.string().min(1).max(128),
+});
+
+const forgotPasswordSchema = z.object({
+  email: z.string().email().max(254),
+});
+
+const resetPasswordSchema = z.object({
+  token: z.string().min(1).max(128),
+  newPassword: strongPassword,
 });
 
 const changePasswordSchema = z.object({
@@ -41,6 +52,10 @@ const profileSchema = z.object({
 }).refine((value) => Object.keys(value).length > 0, 'At least one field must be provided.');
 
 function hashRefreshToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+function hashPasswordResetToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
@@ -139,6 +154,87 @@ router.post('/login', validateBody(loginSchema), asyncHandler(async (request, re
   });
 }));
 
+router.post('/forgot-password', validateBody(forgotPasswordSchema), asyncHandler(async (request, response) => {
+  if (!isPasswordResetEmailConfigured()) {
+    throw new HttpError(503, 'Password reset is not configured. Contact your system administrator.', 'email_delivery_unavailable');
+  }
+
+  const { email } = request.body as z.infer<typeof forgotPasswordSchema>;
+  const user = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
+  if (user?.isActive) {
+    const token = randomBytes(32).toString('base64url');
+    const tokenHash = hashPasswordResetToken(token);
+    await prisma.$transaction(async (transaction) => {
+      await transaction.passwordResetToken.deleteMany({ where: { userId: user.id } });
+      await transaction.passwordResetToken.create({
+        data: {
+          tokenHash,
+          userId: user.id,
+          expiresAt: new Date(Date.now() + 30 * 60 * 1000),
+        },
+      });
+    });
+
+    try {
+      await sendPasswordResetEmail(user.email, user.name, token);
+    } catch (error) {
+      try {
+        await prisma.passwordResetToken.deleteMany({ where: { tokenHash } });
+      } catch (cleanupError) {
+        console.error('Unable to remove an undelivered password reset token.', cleanupError);
+      }
+      console.error('Unable to send a password reset email.', error);
+    }
+  }
+
+  response.status(202).json({
+    message: 'If an active account uses that email, password reset instructions will be sent.',
+  });
+}));
+
+router.post('/reset-password', validateBody(resetPasswordSchema), asyncHandler(async (request, response) => {
+  const { token, newPassword } = request.body as z.infer<typeof resetPasswordSchema>;
+  const tokenHash = hashPasswordResetToken(token);
+  const reset = await prisma.passwordResetToken.findUnique({
+    where: { tokenHash },
+    include: { user: true },
+  });
+  if (!reset || reset.expiresAt <= new Date() || !reset.user.isActive) {
+    throw new HttpError(400, 'This password reset link is invalid or has expired.', 'invalid_reset_token');
+  }
+
+  const passwordHash = await bcrypt.hash(newPassword, 12);
+  const now = new Date();
+  await prisma.$transaction(async (transaction) => {
+    const currentReset = await transaction.passwordResetToken.findUnique({
+      where: { tokenHash },
+      include: { user: true },
+    });
+    if (!currentReset || currentReset.expiresAt <= now || !currentReset.user.isActive) {
+      throw new HttpError(400, 'This password reset link is invalid or has expired.', 'invalid_reset_token');
+    }
+
+    const consumed = await transaction.passwordResetToken.deleteMany({
+      where: { id: currentReset.id, tokenHash, expiresAt: { gt: now } },
+    });
+    if (consumed.count !== 1) {
+      throw new HttpError(400, 'This password reset link is invalid or has expired.', 'invalid_reset_token');
+    }
+
+    await transaction.user.update({
+      where: { id: currentReset.userId },
+      data: { passwordHash, mustChangePassword: false },
+    });
+    await transaction.passwordResetToken.deleteMany({ where: { userId: currentReset.userId } });
+    await transaction.session.updateMany({
+      where: { userId: currentReset.userId, revokedAt: null },
+      data: { revokedAt: now },
+    });
+  });
+
+  response.json({ message: 'Your password has been reset. You can now sign in with your new password.' });
+}));
+
 router.post('/refresh', asyncHandler(async (request, response) => {
   const oldToken = refreshTokenValue(request);
   if (!oldToken) throw new HttpError(401, 'Your session has expired. Sign in again.', 'session_expired');
@@ -234,6 +330,7 @@ router.post('/change-password', requireAuth, validateBody(changePasswordSchema),
     where: { id: user.id },
     data: { passwordHash: await bcrypt.hash(newPassword, 12), mustChangePassword: false },
   });
+  await invalidatePasswordResetTokens(user.id);
   await prisma.session.updateMany({
     where: { userId: user.id, id: { not: request.principal!.sessionId }, revokedAt: null },
     data: { revokedAt: new Date() },
@@ -278,6 +375,9 @@ router.patch('/profile', requireAuth, validateBody(profileSchema), asyncHandler(
       },
       include: { patientProfile: { select: { id: true } } },
     });
+    if (body.newPassword || body.email !== undefined) {
+      await invalidatePasswordResetTokens(currentUser.id);
+    }
     if (body.newPassword) {
       await prisma.session.updateMany({
         where: { userId: currentUser.id, id: { not: request.principal!.sessionId }, revokedAt: null },

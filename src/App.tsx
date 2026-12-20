@@ -7,6 +7,8 @@ import { queryClient } from './lib/queryClient';
 import { Layout, AuthLayout } from './components/layout/Layout';
 import { ProtectedRoute, AdminRoute, DoctorRoute, HealthcareWorkerRoute, LabStaffRoute, PatientRoute } from './components/layout/ProtectedRoute';
 import { LoginPage } from './pages/auth/LoginPage';
+import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
+import { ResetPasswordPage } from './pages/auth/ResetPasswordPage';
 import { ChangePasswordPage } from './pages/auth/ChangePasswordPage';
 import { AdminDashboard } from './pages/dashboard/AdminDashboard';
 import { DoctorDashboard } from './pages/dashboard/DoctorDashboard';
@@ -59,6 +61,8 @@ function AppRoutes() {
     <Routes>
       {/* Auth Routes */}
       <Route path="/login" element={<AuthLayout><LoginPage /></AuthLayout>} />
+      <Route path="/forgot-password" element={<AuthLayout><ForgotPasswordPage /></AuthLayout>} />
+      <Route path="/reset-password" element={<AuthLayout><ResetPasswordPage /></AuthLayout>} />
       <Route path="/change-password" element={<ProtectedRoute><ChangePasswordPage /></ProtectedRoute>} />
       
       {/* Protected Routes with Layout */}
