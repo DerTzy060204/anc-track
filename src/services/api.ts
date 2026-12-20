@@ -12,6 +12,8 @@ import type {
   ScreeningRule,
   ScreeningSuggestion,
   UserRole,
+  Notification,
+  NotificationFeed,
   PaginatedResponse,
   QueryParams,
   ApiResponse,
@@ -842,6 +844,21 @@ export const auditService = {
   async exportLogs(filters?: QueryParams['filters']): Promise<AuditLogEntry[]> {
     const query = auditQuery({ filters });
     const result = await serverApi.request<{ data: AuditLogEntry[] }>(`/audit-logs/export?${query.toString()}`);
+    return result.data;
+  },
+};
+
+export const notificationService = {
+  async getAll(): Promise<NotificationFeed> {
+    const result = await serverApi.request<{ data: NotificationFeed }>('/notifications');
+    return result.data;
+  },
+
+  async markAsRead(id: string): Promise<Notification> {
+    const result = await serverApi.request<{ data: Notification }>(
+      `/notifications/${encodeURIComponent(id)}/read`,
+      { method: 'PATCH' },
+    );
     return result.data;
   },
 };

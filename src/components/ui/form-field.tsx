@@ -48,11 +48,6 @@ export function FormField({
             })
           : child
       )}
-      {errorMessage && (
-        <p id={errorId} className="text-sm text-danger-600 dark:text-danger-400" role="alert">
-          {errorMessage}
-        </p>
-      )}
       {helperText && !error && (
         <p id={helperId} className="text-sm text-neutral-500 dark:text-neutral-400">
           {helperText}

@@ -8,6 +8,7 @@ import { sendError } from './http.js';
 import auditLogsRouter from './routes/auditLogs.js';
 import authRouter from './routes/auth.js';
 import facilitiesRouter from './routes/facilities.js';
+import notificationsRouter from './routes/notifications.js';
 import patientsRouter from './routes/patients.js';
 import settingsRouter from './routes/settings.js';
 import usersRouter from './routes/users.js';
@@ -48,6 +49,7 @@ app.use('/api/auth/login', rateLimit({
 app.use('/api/auth', authRouter);
 app.use('/api/users', usersRouter);
 app.use('/api/facilities', facilitiesRouter);
+app.use('/api/notifications', notificationsRouter);
 app.use('/api/patients', patientsRouter);
 app.use('/api/settings', settingsRouter);
 app.use('/api/audit-logs', auditLogsRouter);

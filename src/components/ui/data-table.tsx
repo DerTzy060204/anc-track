@@ -60,14 +60,14 @@ function SortableHeader<T>({
   onSort?: (key: string) => void;
 }) {
   if (!column.sortable || !onSort) {
-    return <th className={cn('px-4 py-3 font-semibold text-neutral-500 dark:text-neutral-400 uppercase tracking-wider', column.className)}>{column.header}</th>;
+    return <th className={cn('px-4 py-3 font-semibold text-neutral-700 dark:text-neutral-300 uppercase tracking-wider', column.className)}>{column.header}</th>;
   }
 
   const isActive = sortBy === column.key;
   const order = sortOrder || 'asc';
 
   return (
-    <th className={cn('px-4 py-3 font-semibold text-neutral-500 dark:text-neutral-400 uppercase tracking-wider cursor-pointer hover:bg-neutral-50 dark:hover:bg-neutral-800/50', column.className)}>
+    <th className={cn('px-4 py-3 font-semibold text-neutral-700 dark:text-neutral-300 uppercase tracking-wider cursor-pointer hover:bg-neutral-50 dark:hover:bg-neutral-800/50', column.className)}>
       <button
         onClick={() => onSort(column.key)}
         className="flex items-center gap-1.5 w-full text-left"

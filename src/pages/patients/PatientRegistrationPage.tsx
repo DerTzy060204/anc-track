@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { useParams } from 'react-router-dom';
-import { useForm, useFieldArray } from 'react-hook-form';
+import { useForm, useFieldArray, type FieldErrors } from 'react-hook-form';
 import { useQuery } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -36,6 +36,7 @@ import { FormField, FormInput, FormSelect, FormCheckbox, FormTextarea } from '..
 import { DatePicker } from '../../components/ui/date-picker';
 import { format } from 'date-fns';
 import { cn } from '../../lib/utils';
+import lagunaBarangays from '../../constants/lagunaBarangays.json';
 
 // Address Schema
 const addressSchema = z.object({
@@ -155,11 +156,21 @@ const steps = [
   { label: 'Review & Submit', description: 'Review and consent' },
 ];
 
+const LAGUNA_LOCATIONS = Object.keys(lagunaBarangays)
+  .map((location) => ({ value: location, label: location }));
+
 function formatPhilippineMobile(value: string) {
   const digits = value.replace(/\D/g, '').slice(0, 11);
   if (digits.length <= 4) return digits;
   if (digits.length <= 7) return `${digits.slice(0, 4)} ${digits.slice(4)}`;
   return `${digits.slice(0, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}`;
+}
+
+function calculateAge(birthday: Date) {
+  const years = new Date().getFullYear() - birthday.getFullYear();
+  const monthDiff = new Date().getMonth() - birthday.getMonth();
+  const dayDiff = new Date().getDate() - birthday.getDate();
+  return monthDiff < 0 || (monthDiff === 0 && dayDiff < 0) ? years - 1 : years;
 }
 
 export function PatientRegistrationPage() {
@@ -172,6 +183,7 @@ export function PatientRegistrationPage() {
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [showSensitiveFields, setShowSensitiveFields] = React.useState(false);
   const [sameAddress, setSameAddress] = React.useState(false);
+  const [sameSpouseAddress, setSameSpouseAddress] = React.useState(false);
 
   const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname || ROUTES.PATIENTS_LIST;
 
@@ -222,6 +234,10 @@ export function PatientRegistrationPage() {
     setSameAddress(
       JSON.stringify(patient.info.currentAddress) === JSON.stringify(patient.info.permanentAddress)
     );
+    setSameSpouseAddress(
+      !!patient.spousePartner &&
+      JSON.stringify(patient.spousePartner.currentAddress) === JSON.stringify(patient.spousePartner.permanentAddress)
+    );
   }, [patientResponse, reset]);
 
   const { fields: obstetricEntries, append: addObstetricEntry, remove: removeObstetricEntry } = useFieldArray({
@@ -230,11 +246,59 @@ export function PatientRegistrationPage() {
   });
 
   const watchedValues = watch();
+  const infoCurrentStreet = watch('info.currentAddress.street');
+  const infoCurrentBarangay = watch('info.currentAddress.barangay');
+  const infoCurrentCity = watch('info.currentAddress.city');
+  const infoCurrentProvince = watch('info.currentAddress.province');
+  const infoCurrentZipCode = watch('info.currentAddress.zipCode');
+  const spouseCurrentStreet = watch('spousePartner.currentAddress.street');
+  const spouseCurrentBarangay = watch('spousePartner.currentAddress.barangay');
+  const spouseCurrentCity = watch('spousePartner.currentAddress.city');
+  const spouseCurrentProvince = watch('spousePartner.currentAddress.province');
+  const spouseCurrentZipCode = watch('spousePartner.currentAddress.zipCode');
   const religion = watch('info.religion');
   const philHealthStatus = watch('info.philHealthStatus');
   const employmentStatus = watch('info.employmentStatus');
   const schoolStatus = watch('info.schoolStatus');
   const hasSpousePartner = watch('spousePartner') !== undefined;
+
+  React.useEffect(() => {
+    if (!sameAddress) return;
+    setValue('info.permanentAddress', {
+      street: infoCurrentStreet,
+      barangay: infoCurrentBarangay,
+      city: infoCurrentCity,
+      province: infoCurrentProvince,
+      zipCode: infoCurrentZipCode,
+    }, { shouldDirty: true });
+  }, [
+    sameAddress,
+    infoCurrentStreet,
+    infoCurrentBarangay,
+    infoCurrentCity,
+    infoCurrentProvince,
+    infoCurrentZipCode,
+    setValue,
+  ]);
+
+  React.useEffect(() => {
+    if (!sameSpouseAddress) return;
+    setValue('spousePartner.permanentAddress', {
+      street: spouseCurrentStreet || '',
+      barangay: spouseCurrentBarangay || '',
+      city: spouseCurrentCity || '',
+      province: spouseCurrentProvince || '',
+      zipCode: spouseCurrentZipCode || '',
+    }, { shouldDirty: true });
+  }, [
+    sameSpouseAddress,
+    spouseCurrentStreet,
+    spouseCurrentBarangay,
+    spouseCurrentCity,
+    spouseCurrentProvince,
+    spouseCurrentZipCode,
+    setValue,
+  ]);
 
   const handleBirthdayChange = (date: Date | null) => {
     if (!date) {
@@ -244,11 +308,7 @@ export function PatientRegistrationPage() {
     }
 
     setValue('info.birthday', format(date, 'yyyy-MM-dd'), { shouldValidate: true });
-    const age = new Date().getFullYear() - date.getFullYear();
-    const monthDiff = new Date().getMonth() - date.getMonth();
-    const dayDiff = new Date().getDate() - date.getDate();
-    const calculatedAge = monthDiff < 0 || (monthDiff === 0 && dayDiff < 0) ? age - 1 : age;
-    setValue('info.age', calculatedAge, { shouldValidate: true });
+    setValue('info.age', calculateAge(date), { shouldValidate: true });
   };
 
   const onSubmit = async (data: RegistrationFormData) => {
@@ -292,6 +352,53 @@ export function PatientRegistrationPage() {
     }
   };
 
+  const onInvalid = (formErrors: FieldErrors<RegistrationFormData>) => {
+    const infoErrors = formErrors.info;
+    const step = infoErrors?.surname ||
+      infoErrors?.firstName ||
+      infoErrors?.age ||
+      infoErrors?.birthday ||
+      infoErrors?.sexAtBirth ||
+      infoErrors?.contactNumber
+      ? 0
+      : infoErrors?.currentAddress || infoErrors?.permanentAddress
+        ? 1
+        : infoErrors?.religion ||
+            infoErrors?.religionOther ||
+            infoErrors?.civilStatus ||
+            infoErrors?.employmentStatus ||
+            infoErrors?.occupation ||
+            infoErrors?.schoolStatus ||
+            infoErrors?.educationLevel ||
+            infoErrors?.philHealthStatus ||
+            infoErrors?.philHealthId
+          ? 2
+          : infoErrors?.obstetric ||
+              infoErrors?.pwdId ||
+              infoErrors?.ethnicity ||
+              infoErrors?.bloodType
+            ? 3
+            : formErrors.spousePartner
+              ? 4
+              : formErrors.consentGiven
+                ? 5
+                : 0;
+
+    setCurrentStep(step);
+    toast({
+      title: 'Patient information needs attention',
+      description: 'Review the highlighted fields before registering.',
+      variant: 'destructive',
+    });
+    window.setTimeout(() => {
+      const firstInvalidField = document.querySelector<HTMLElement>(
+        '#registration-form [aria-invalid="true"]',
+      );
+      firstInvalidField?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      firstInvalidField?.focus({ preventScroll: true });
+    }, 0);
+  };
+
   const nextStep = () => setCurrentStep(s => Math.min(s + 1, steps.length - 1));
   const prevStep = () => setCurrentStep(s => Math.max(s - 1, 0));
 
@@ -306,21 +413,129 @@ export function PatientRegistrationPage() {
   const renderAddressFields = (
     prefix: 'info.currentAddress' | 'info.permanentAddress' | 'spousePartner.currentAddress' | 'spousePartner.permanentAddress',
     label: string,
-  ) => (
-    <div className="space-y-4">
-      <h4 className="font-medium text-neutral-700">{label}</h4>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {addressFields.map((field) => (
-          <FormInput
-            key={field.name}
-            label={field.label}
-            {...register(`${prefix}.${field.name}`)}
-            error={errors.info?.currentAddress?.[field.name] || errors.info?.permanentAddress?.[field.name] || errors.spousePartner?.currentAddress?.[field.name] || errors.spousePartner?.permanentAddress?.[field.name]}
-          />
-        ))}
+    disabled = false,
+  ) => {
+    const provincePath = `${prefix}.province` as const;
+    const cityPath = `${prefix}.city` as const;
+    const barangayPath = `${prefix}.barangay` as const;
+    const province = watch(provincePath);
+    const city = watch(cityPath);
+    const barangay = watch(barangayPath);
+    const provinceOptions = [
+      { value: 'Laguna', label: 'Laguna' },
+      ...(province && province.toLowerCase() !== 'laguna'
+        ? [{ value: province, label: province }]
+        : []),
+    ];
+    const cityOptions = [
+      ...LAGUNA_LOCATIONS,
+      ...(city && !LAGUNA_LOCATIONS.some((location) => location.value === city)
+        ? [{ value: city, label: city }]
+        : []),
+    ];
+    const barangayOptions = [
+      ...(city && Object.hasOwn(lagunaBarangays, city)
+        ? lagunaBarangays[city as keyof typeof lagunaBarangays].map((name) => ({ value: name, label: name }))
+        : []),
+      ...(barangay && !lagunaBarangays[city as keyof typeof lagunaBarangays]?.includes(barangay)
+        ? [{ value: barangay, label: barangay }]
+        : []),
+    ];
+
+    return (
+      <div className="space-y-4">
+        <h4 className="font-medium text-neutral-700">{label}</h4>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {addressFields.map((field) => {
+            const error = errors.info?.currentAddress?.[field.name] ||
+              errors.info?.permanentAddress?.[field.name] ||
+              errors.spousePartner?.currentAddress?.[field.name] ||
+              errors.spousePartner?.permanentAddress?.[field.name];
+
+            if (field.name === 'province') {
+              return (
+                <FormSelect
+                  key={field.name}
+                  label={field.label}
+                  options={provinceOptions}
+                  placeholder="Select province"
+                  value={province}
+                  disabled={disabled}
+                  onChange={(event) => {
+                    const nextProvince = event.target.value;
+                    setValue(provincePath, nextProvince, { shouldDirty: true, shouldValidate: true });
+                    if (nextProvince !== province) {
+                      setValue(cityPath, '', { shouldDirty: true, shouldValidate: true });
+                      setValue(barangayPath, '', { shouldDirty: true, shouldValidate: true });
+                    }
+                  }}
+                  error={error}
+                />
+              );
+            }
+
+            if (field.name === 'city' && province?.toLowerCase() === 'laguna') {
+              return (
+                <FormSelect
+                  key={field.name}
+                  label={field.label}
+                  options={cityOptions}
+                  placeholder="Select city/municipality"
+                  value={city}
+                  disabled={disabled}
+                  onChange={(event) => {
+                    const nextCity = event.target.value;
+                    setValue(cityPath, nextCity, { shouldDirty: true, shouldValidate: true });
+                    if (nextCity !== city) {
+                      setValue(barangayPath, '', { shouldDirty: true, shouldValidate: true });
+                    }
+                  }}
+                  error={error}
+                />
+              );
+            }
+
+            if (field.name === 'barangay' && province?.toLowerCase() === 'laguna' && city) {
+              return (
+                <FormSelect
+                  key={field.name}
+                  label={field.label}
+                  options={barangayOptions}
+                  placeholder="Select barangay"
+                  value={barangay}
+                  disabled={disabled}
+                  onChange={(event) => setValue(barangayPath, event.target.value, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  })}
+                  error={error}
+                />
+              );
+            }
+
+            return (
+              <FormInput
+                key={field.name}
+                label={field.label}
+                {...register(`${prefix}.${field.name}`)}
+                disabled={disabled ||
+                  (field.name === 'city' && !province) ||
+                  (field.name === 'barangay' && province?.toLowerCase() === 'laguna' && !city)}
+                placeholder={
+                  field.name === 'city' && !province
+                    ? 'Select a province first'
+                    : field.name === 'barangay' && province?.toLowerCase() === 'laguna' && !city
+                      ? 'Select a city/municipality first'
+                      : undefined
+                }
+                error={error}
+              />
+            );
+          })}
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   const obstetricEntryFields = (index: number) => (
     <div key={index} className="p-4 border rounded-lg space-y-4">
@@ -480,7 +695,7 @@ export function PatientRegistrationPage() {
         </div>
       </div>
 
-      <form id="registration-form" onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+      <form id="registration-form" onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-6">
         <>
           {/* Stepper */}
           <Card>
@@ -569,18 +784,12 @@ export function PatientRegistrationPage() {
             <CardContent className="space-y-6">
               <div className="grid gap-6 lg:grid-cols-2">
                 {renderAddressFields('info.currentAddress', 'Current Address *')}
-                {renderAddressFields('info.permanentAddress', 'Permanent Address *')}
+                {renderAddressFields('info.permanentAddress', 'Permanent Address *', sameAddress)}
               </div>
               <div className="flex items-center gap-2">
                 <Checkbox
                   checked={sameAddress}
-                  onCheckedChange={(checked) => {
-                    const isChecked = checked === true;
-                    setSameAddress(isChecked);
-                    if (isChecked) {
-                      setValue('info.permanentAddress', { ...watchedValues.info.currentAddress });
-                    }
-                  }}
+                  onCheckedChange={(checked) => setSameAddress(checked === true)}
                 />
                 <Label className="cursor-pointer">Permanent address is the same as current address</Label>
               </div>
@@ -710,8 +919,10 @@ export function PatientRegistrationPage() {
                 checked={hasSpousePartner}
                 onCheckedChange={(checked) => {
                   if (checked) {
+                    setSameSpouseAddress(false);
                     setValue('spousePartner', defaultPersonInfo() as SpousePartnerInfo);
                   } else {
+                    setSameSpouseAddress(false);
                     setValue('spousePartner', undefined);
                   }
                 }}
@@ -732,13 +943,18 @@ export function PatientRegistrationPage() {
                       type="number"
                       min="15"
                       max="100"
+                      readOnly
+                      placeholder="Auto"
                       {...register('spousePartner.age', { valueAsNumber: true })}
                       error={errors.spousePartner?.age}
                     />
                     <DatePicker
                       label="Birthday"
                       value={watchedValues.spousePartner?.birthday ? new Date(watchedValues.spousePartner.birthday) : undefined}
-                      onChange={(date) => setValue('spousePartner.birthday', date ? format(date, 'yyyy-MM-dd') : '', { shouldValidate: true })}
+                      onChange={(date) => {
+                        setValue('spousePartner.birthday', date ? format(date, 'yyyy-MM-dd') : '', { shouldValidate: true });
+                        setValue('spousePartner.age', date ? calculateAge(date) : 0, { shouldValidate: true });
+                      }}
                       maxDate={new Date()}
                       error={errors.spousePartner?.birthday?.message}
                       required
@@ -764,7 +980,14 @@ export function PatientRegistrationPage() {
                   <Separator />
                   <div className="grid gap-6 lg:grid-cols-2">
                     {renderAddressFields('spousePartner.currentAddress', 'Current Address *')}
-                    {renderAddressFields('spousePartner.permanentAddress', 'Permanent Address *')}
+                    {renderAddressFields('spousePartner.permanentAddress', 'Permanent Address *', sameSpouseAddress)}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      checked={sameSpouseAddress}
+                      onCheckedChange={(checked) => setSameSpouseAddress(checked === true)}
+                    />
+                    <Label className="cursor-pointer">Permanent address is the same as current address</Label>
                   </div>
 
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

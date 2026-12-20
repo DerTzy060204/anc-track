@@ -802,6 +802,23 @@ export interface AlertItem {
   acknowledgedAt?: string;
 }
 
+export interface Notification {
+  id: string;
+  type: string;
+  title: string;
+  message: string;
+  targetPath: string | null;
+  patientId: string | null;
+  visitId: string | null;
+  createdAt: string;
+  readAt: string | null;
+}
+
+export interface NotificationFeed {
+  notifications: Notification[];
+  unreadCount: number;
+}
+
 // ============================================
 // API RESPONSE TYPES
 // ============================================

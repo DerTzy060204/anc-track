@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import {
   Bell,
   ChevronDown,
+  Check,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -16,9 +17,14 @@ import {
   AlertTriangle,
   FlaskConical,
   CalendarClock,
+  Circle,
 } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
+import { notificationService } from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
-import { AvatarInitials } from '../ui/avatar-initials';
+import type { Notification, NotificationFeed, UserRole } from '../../types';
+import { AvatarWithFallback } from '../ui/avatar-initials';
 import { Button } from '../ui/button';
 import {
   DropdownMenu,
@@ -31,7 +37,7 @@ import {
 import { RoleBadge } from '../ui/role-badge';
 import { cn } from '../../lib/utils';
 import { Sidebar } from './Sidebar';
-import type { UserRole } from '../../types';
+import { toast } from '../../hooks/use-toast';
 
 function formatDisplayName(name: string, role: UserRole): string {
   if (role === 'doctor') return name;
@@ -44,9 +50,36 @@ function formatDisplayName(name: string, role: UserRole): string {
 export function Header() {
   const { user, logout, isRole } = useAuthStore();
   const location = useLocation();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
+  const notificationKey = ['notifications', user?.id] as const;
+  const notificationsQuery = useQuery({
+    queryKey: notificationKey,
+    queryFn: () => notificationService.getAll(),
+    enabled: !!user,
+    refetchInterval: 5_000,
+  });
+  const markNotificationRead = useMutation({
+    mutationFn: (id: string) => notificationService.markAsRead(id),
+    onSuccess: (updatedNotification) => {
+      queryClient.setQueryData<NotificationFeed>(notificationKey, (feed) => {
+        if (!feed) return feed;
+        const previousNotification = feed.notifications.find(({ id }) => id === updatedNotification.id);
+        const becameRead = !!previousNotification && !previousNotification.readAt && !!updatedNotification.readAt;
+        return {
+          notifications: feed.notifications.map((notification) =>
+            notification.id === updatedNotification.id ? updatedNotification : notification,
+          ),
+          unreadCount: Math.max(0, feed.unreadCount - (becameRead ? 1 : 0)),
+        };
+      });
+    },
+  });
 
   if (!user) return null;
+  const notifications = notificationsQuery.data?.notifications ?? [];
+  const unreadCount = notificationsQuery.data?.unreadCount ?? 0;
 
   const getDashboardRoute = () => {
     switch (user.role) {
@@ -78,6 +111,37 @@ export function Header() {
         ]
       : []),
   ];
+
+  const openNotification = async (notification: Notification) => {
+    try {
+      if (!notification.readAt) {
+        await markNotificationRead.mutateAsync(notification.id);
+      }
+
+      const targetPath = notification.targetPath;
+      const safeTargetPath = targetPath?.startsWith('/') && !targetPath.startsWith('//')
+        ? targetPath
+        : notification.patientId
+          ? `/patients/${encodeURIComponent(notification.patientId)}${
+              notification.visitId ? `/visits/${encodeURIComponent(notification.visitId)}` : ''
+            }`
+          : null;
+      if (safeTargetPath) navigate(safeTargetPath);
+    } catch (error) {
+      toast({
+        title: 'Unable to open notification',
+        description: error instanceof Error ? error.message : 'Please try again.',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  const notificationIcon = (type: string) => {
+    if (type.includes('risk') || type.includes('warning')) return AlertTriangle;
+    if (type.includes('lab')) return FlaskConical;
+    if (type.includes('visit')) return CalendarClock;
+    return Bell;
+  };
 
   return (
     <>
@@ -135,49 +199,67 @@ export function Header() {
                   variant="ghost"
                   size="icon"
                   className="relative"
-                  aria-label="Notifications, 3 unread"
+                  aria-label={`Notifications, ${unreadCount} unread`}
                 >
                   <Bell className="h-5 w-5" />
-                  <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger-600 px-1 text-[10px] font-semibold text-white">
-                    3
-                  </span>
+                  {unreadCount > 0 && (
+                    <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger-600 px-1 text-[10px] font-semibold text-white">
+                      {unreadCount > 99 ? '99+' : unreadCount}
+                    </span>
+                  )}
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" sideOffset={8} className="w-80 max-w-[calc(100vw-24px)] bg-white p-1.5">
+              <DropdownMenuContent align="end" sideOffset={8} className="max-h-[min(32rem,calc(100vh-6rem))] w-80 max-w-[calc(100vw-24px)] overflow-y-auto bg-white p-1.5">
                 <DropdownMenuLabel className="flex items-center justify-between px-3 py-2">
                   <span>Notifications</span>
                   <span className="rounded-full bg-primary-50 px-2 py-0.5 text-[11px] font-semibold text-primary-700">
-                    3 unread
+                    {unreadCount} unread
                   </span>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem className="items-start gap-3 px-3 py-3">
-                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-danger-50 text-danger-600">
-                    <AlertTriangle className="h-4 w-4" />
-                  </span>
-                  <span>
-                    <span className="block text-sm font-medium text-neutral-900">High-risk patient alert</span>
-                    <span className="mt-0.5 block text-xs text-neutral-500">Elevated blood pressure needs review</span>
-                  </span>
-                </DropdownMenuItem>
-                <DropdownMenuItem className="items-start gap-3 px-3 py-3">
-                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-50 text-primary-700">
-                    <FlaskConical className="h-4 w-4" />
-                  </span>
-                  <span>
-                    <span className="block text-sm font-medium text-neutral-900">Lab results are ready</span>
-                    <span className="mt-0.5 block text-xs text-neutral-500">Review recent ANC laboratory findings</span>
-                  </span>
-                </DropdownMenuItem>
-                <DropdownMenuItem className="items-start gap-3 px-3 py-3">
-                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-700">
-                    <CalendarClock className="h-4 w-4" />
-                  </span>
-                  <span>
-                    <span className="block text-sm font-medium text-neutral-900">ANC visit is overdue</span>
-                    <span className="mt-0.5 block text-xs text-neutral-500">One scheduled visit requires follow-up</span>
-                  </span>
-                </DropdownMenuItem>
+                {notificationsQuery.isLoading ? (
+                  <p className="px-3 py-4 text-sm text-neutral-500">Loading notifications...</p>
+                ) : notificationsQuery.isError ? (
+                  <p className="px-3 py-4 text-sm text-danger-600">Unable to load notifications.</p>
+                ) : notifications.length === 0 ? (
+                  <p className="px-3 py-4 text-sm text-neutral-500">You&apos;re all caught up.</p>
+                ) : notifications.map((notification) => {
+                  const Icon = notificationIcon(notification.type.toLowerCase());
+                  return (
+                    <DropdownMenuItem
+                      key={notification.id}
+                      className="items-start gap-3 px-3 py-3"
+                      onSelect={() => void openNotification(notification)}
+                    >
+                      <span className={cn(
+                        'mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full',
+                        notification.readAt
+                          ? 'bg-neutral-100 text-neutral-500'
+                          : 'bg-primary-50 text-primary-700',
+                      )}>
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-start justify-between gap-2">
+                          <span className={cn(
+                            'block text-sm',
+                            notification.readAt ? 'font-normal text-neutral-700' : 'font-semibold text-neutral-900',
+                          )}>
+                            {notification.title}
+                          </span>
+                          {notification.readAt
+                            ? <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-neutral-400" aria-label="Read" />
+                            : <Circle className="mt-1 h-2 w-2 shrink-0 fill-primary-600 text-primary-600" aria-label="Unread" />}
+                        </span>
+                        <span className="mt-0.5 block text-xs text-neutral-500">{notification.message}</span>
+                        <span className="mt-1 block text-[11px] text-neutral-400">
+                          {new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'short' })
+                            .format(new Date(notification.createdAt))}
+                        </span>
+                      </span>
+                    </DropdownMenuItem>
+                  );
+                })}
               </DropdownMenuContent>
             </DropdownMenu>
 
@@ -188,7 +270,11 @@ export function Header() {
                   className="h-11 gap-2 rounded-full px-1.5 pr-2"
                   aria-label="Open user menu"
                 >
-                  <AvatarInitials name={formatDisplayName(user.name, user.role)} size="md" />
+                  <AvatarWithFallback
+                    name={formatDisplayName(user.name, user.role)}
+                    src={user.avatar}
+                    size="md"
+                  />
                   <ChevronDown className="hidden h-4 w-4 text-neutral-400 sm:block" />
                 </Button>
               </DropdownMenuTrigger>

@@ -15,37 +15,37 @@ const roleConfig: Record<UserRole, { label: string; icon: React.ReactNode; color
   admin: {
     label: 'Administrator',
     icon: <Shield className="h-3.5 w-3.5" />,
-    color: 'text-purple-700 dark:text-purple-300',
-    bgColor: 'bg-purple-50 dark:bg-purple-900/30',
-    borderColor: 'border-purple-200 dark:border-purple-800',
+    color: 'text-primary-800 dark:text-primary-200',
+    bgColor: 'bg-primary-100 dark:bg-primary-900/40',
+    borderColor: 'border-primary-300 dark:border-primary-700',
   },
   doctor: {
     label: 'Doctor on Duty',
     icon: <Stethoscope className="h-3.5 w-3.5" />,
-    color: 'text-blue-700 dark:text-blue-300',
-    bgColor: 'bg-blue-50 dark:bg-blue-900/30',
-    borderColor: 'border-blue-200 dark:border-blue-800',
+    color: 'text-medical-800 dark:text-medical-200',
+    bgColor: 'bg-medical-100 dark:bg-medical-900/40',
+    borderColor: 'border-medical-300 dark:border-medical-700',
   },
   healthcare_worker: {
     label: 'Healthcare Worker',
     icon: <HeartPulse className="h-3.5 w-3.5" />,
-    color: 'text-emerald-700 dark:text-emerald-300',
-    bgColor: 'bg-emerald-50 dark:bg-emerald-900/30',
-    borderColor: 'border-emerald-200 dark:border-emerald-800',
+    color: 'text-success-800 dark:text-success-200',
+    bgColor: 'bg-success-100 dark:bg-success-900/40',
+    borderColor: 'border-success-300 dark:border-success-700',
   },
   lab_staff: {
     label: 'Laboratory Staff',
     icon: <FlaskConical className="h-3.5 w-3.5" />,
-    color: 'text-amber-700 dark:text-amber-300',
-    bgColor: 'bg-amber-50 dark:bg-amber-900/30',
-    borderColor: 'border-amber-200 dark:border-amber-800',
+    color: 'text-warning-800 dark:text-warning-200',
+    bgColor: 'bg-warning-100 dark:bg-warning-900/40',
+    borderColor: 'border-warning-300 dark:border-warning-700',
   },
   patient: {
     label: 'Patient',
     icon: <User className="h-3.5 w-3.5" />,
-    color: 'text-pink-700 dark:text-pink-300',
-    bgColor: 'bg-pink-50 dark:bg-pink-900/30',
-    borderColor: 'border-pink-200 dark:border-pink-800',
+    color: 'text-danger-800 dark:text-danger-200',
+    bgColor: 'bg-danger-100 dark:bg-danger-900/40',
+    borderColor: 'border-danger-300 dark:border-danger-700',
   },
 };
 
@@ -69,7 +69,7 @@ export function RoleBadge({
     return (
       <span
         className={cn(
-          'inline-flex items-center font-medium rounded-full border',
+          'inline-flex items-center font-semibold rounded-full border',
           config.borderColor,
           config.color,
           sizes.padding,
@@ -87,7 +87,7 @@ export function RoleBadge({
     return (
       <span
         className={cn(
-          'inline-flex items-center font-medium rounded-full',
+          'inline-flex items-center font-semibold rounded-full',
           config.bgColor,
           config.color,
           sizes.padding,
@@ -104,7 +104,7 @@ export function RoleBadge({
   return (
     <span
       className={cn(
-        'inline-flex items-center font-medium rounded-full border',
+        'inline-flex items-center font-semibold rounded-full border',
         config.bgColor,
         config.color,
         config.borderColor,

@@ -13,9 +13,9 @@ export function RiskBadge({ level, size = 'md', className }: RiskBadgeProps) {
     low: {
       label: 'Low Risk',
       icon: <CheckCircle className="h-3 w-3" />,
-      bg: 'bg-green-50 dark:bg-green-900/30',
-      text: 'text-green-700 dark:text-green-400',
-      border: 'border-green-200 dark:border-green-800',
+      bg: 'bg-success-100 dark:bg-success-900/50',
+      text: 'text-success-800 dark:text-success-300',
+      border: 'border-success-300 dark:border-success-700',
     },
     moderate: {
       label: 'Moderate Risk',

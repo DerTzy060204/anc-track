@@ -24,6 +24,12 @@ const mocks = vi.hoisted(() => ({
     auditLog: {
       create: vi.fn(),
     },
+    notification: {
+      findMany: vi.fn(),
+      count: vi.fn(),
+      findFirst: vi.fn(),
+      updateMany: vi.fn(),
+    },
     $transaction: vi.fn(),
   },
 }));
@@ -119,6 +125,10 @@ describe('authentication and role access', () => {
     mocks.prisma.session.update.mockResolvedValue(activeSession);
     mocks.prisma.session.updateMany.mockResolvedValue({ count: 0 });
     mocks.prisma.auditLog.create.mockResolvedValue({});
+    mocks.prisma.notification.findMany.mockResolvedValue([]);
+    mocks.prisma.notification.count.mockResolvedValue(0);
+    mocks.prisma.notification.findFirst.mockResolvedValue(null);
+    mocks.prisma.notification.updateMany.mockResolvedValue({ count: 1 });
     mocks.prisma.user.count.mockResolvedValue(1);
     mocks.prisma.user.findMany.mockResolvedValue([admin]);
     mocks.prisma.$transaction.mockImplementation((queries: Promise<unknown>[]) => Promise.all(queries));
@@ -224,5 +234,67 @@ describe('authentication and role access', () => {
       .get('/api/patients/another-patient-id')
       .set('Authorization', `Bearer ${token}`);
     expect(otherRecord.status).toBe(403);
+  });
+
+  it('lists only the signed-in user notifications and unread count', async () => {
+    const token = await login('admin@example.test');
+    const notification = {
+      id: 'notice-1',
+      type: 'lab_result',
+      title: 'Lab result ready',
+      message: 'A new result is available.',
+      targetPath: '/patients/patient-1/annex-b',
+      patientId: 'patient-1',
+      visitId: null,
+      createdAt: new Date(),
+      readAt: null,
+    };
+    mocks.prisma.notification.findMany.mockResolvedValue([notification]);
+    mocks.prisma.notification.count.mockResolvedValue(1);
+
+    const response = await request(app)
+      .get('/api/notifications')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.notifications).toHaveLength(1);
+    expect(response.body.data.unreadCount).toBe(1);
+    expect(mocks.prisma.notification.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { recipientId: admin.id } }),
+    );
+  });
+
+  it('marks a notification read only when it belongs to the signed-in user', async () => {
+    const token = await login('admin@example.test');
+    const notification = {
+      id: 'notice-1',
+      type: 'lab_result',
+      title: 'Lab result ready',
+      message: 'A new result is available.',
+      targetPath: '/patients/patient-1/annex-b',
+      patientId: 'patient-1',
+      visitId: null,
+      createdAt: new Date(),
+      readAt: null,
+    };
+    mocks.prisma.notification.findFirst
+      .mockResolvedValueOnce({ id: notification.id, readAt: null })
+      .mockResolvedValueOnce({ ...notification, readAt: new Date() });
+
+    const response = await request(app)
+      .patch('/api/notifications/notice-1/read')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.readAt).toBeTruthy();
+    expect(mocks.prisma.notification.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'notice-1', recipientId: admin.id, readAt: null } }),
+    );
+
+    mocks.prisma.notification.findFirst.mockResolvedValueOnce(null);
+    const notOwned = await request(app)
+      .patch('/api/notifications/notice-2/read')
+      .set('Authorization', `Bearer ${token}`);
+    expect(notOwned.status).toBe(404);
   });
 });
