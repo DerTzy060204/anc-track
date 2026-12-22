@@ -1,19 +1,14 @@
-import * as React from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
   Bell,
   ChevronDown,
   Check,
-  LayoutDashboard,
   LogOut,
   Menu,
   Settings,
   ShieldCheck,
   User,
-  Users,
   X,
-  HeartPulse,
-  ClipboardCheck,
   AlertTriangle,
   FlaskConical,
   CalendarClock,
@@ -36,8 +31,12 @@ import {
 } from '../ui/dropdown-menu';
 import { RoleBadge } from '../ui/role-badge';
 import { cn } from '../../lib/utils';
-import { Sidebar } from './Sidebar';
 import { toast } from '../../hooks/use-toast';
+
+interface HeaderProps {
+  menuOpen: boolean;
+  onMenuClick: () => void;
+}
 
 function formatDisplayName(name: string, role: UserRole): string {
   if (role === 'doctor') return name;
@@ -47,12 +46,10 @@ function formatDisplayName(name: string, role: UserRole): string {
     .trim();
 }
 
-export function Header() {
+export function Header({ menuOpen, onMenuClick }: HeaderProps) {
   const { user, logout, isRole } = useAuthStore();
-  const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const notificationKey = ['notifications', user?.id] as const;
   const notificationsQuery = useQuery({
     queryKey: notificationKey,
@@ -98,20 +95,6 @@ export function Header() {
     }
   };
 
-  const navigation = [
-    { name: 'Dashboard', href: getDashboardRoute(), icon: LayoutDashboard },
-    ...(isRole('admin') || isRole('doctor') || isRole('healthcare_worker')
-      ? [{ name: 'Patients', href: '/patients', icon: HeartPulse }]
-      : []),
-    ...(isRole('admin')
-      ? [
-          { name: 'Users', href: '/settings/users', icon: Users },
-          { name: 'Audit Logs', href: '/settings/audit-logs', icon: ClipboardCheck },
-          { name: 'Settings', href: '/settings', icon: Settings },
-        ]
-      : []),
-  ];
-
   const openNotification = async (notification: Notification) => {
     try {
       if (!notification.readAt) {
@@ -144,19 +127,17 @@ export function Header() {
   };
 
   return (
-    <>
-      <Sidebar isOpen={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} />
-      <header className="sticky top-0 z-40 border-b border-neutral-200 bg-white/95 backdrop-blur-md">
+      <header className="app-header">
         <div className="mx-auto flex h-16 max-w-[120rem] items-center justify-between px-4 lg:px-6">
           <div className="flex items-center gap-3">
             <Button
               variant="ghost"
               size="icon"
               className="md:hidden"
-              onClick={() => setMobileMenuOpen((open) => !open)}
-              aria-label={mobileMenuOpen ? 'Close navigation' : 'Open navigation'}
+              onClick={onMenuClick}
+              aria-label={menuOpen ? 'Close navigation' : 'Open navigation'}
             >
-              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </Button>
             <Link
               to={getDashboardRoute()}
@@ -168,29 +149,6 @@ export function Header() {
               <span className="hidden sm:inline">ANC-Track</span>
             </Link>
           </div>
-
-          <nav className="hidden items-center gap-1 md:flex" aria-label="Main navigation">
-            {navigation.map((item) => {
-              const Icon = item.icon;
-              const active = location.pathname === item.href || location.pathname.startsWith(`${item.href}/`);
-              return (
-                <Link
-                  key={item.name}
-                  to={item.href}
-                  className={cn(
-                    'flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors',
-                    active
-                      ? 'bg-primary-50 text-primary-700'
-                      : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900'
-                  )}
-                  aria-current={active ? 'page' : undefined}
-                >
-                  <Icon className="h-4 w-4" aria-hidden="true" />
-                  {item.name}
-                </Link>
-              );
-            })}
-          </nav>
 
           <div className="flex items-center gap-1.5">
             <DropdownMenu>
@@ -316,6 +274,5 @@ export function Header() {
           </div>
         </div>
       </header>
-    </>
   );
 }

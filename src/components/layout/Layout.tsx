@@ -1,9 +1,11 @@
 // Main Layout Component
 
 import { ReactNode } from 'react';
+import { useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
 import { Header } from './Header';
+import { Sidebar } from './Sidebar';
 import { Breadcrumbs } from '../ui/breadcrumbs';
 import { Toaster } from '../ui/toaster';
 import heroImage from '../../assets/hero.png';
@@ -15,6 +17,7 @@ interface LayoutProps {
 
 export function Layout({ children, breadcrumbs = [] }: LayoutProps) {
   const location = useLocation();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const resolvedBreadcrumbs =
     breadcrumbs.length > 0
       ? breadcrumbs
@@ -32,28 +35,36 @@ export function Layout({ children, breadcrumbs = [] }: LayoutProps) {
 
   return (
     <div className="layout">
-      <div className="no-print">
-        <Header />
+      <div className="app-sidebar-slot no-print">
+        <Sidebar isOpen={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} />
       </div>
-      {resolvedBreadcrumbs.length > 0 && (
-        <div className="no-print border-b border-neutral-100 bg-white">
-          <Breadcrumbs
-            items={resolvedBreadcrumbs}
-            className="mx-auto max-w-[120rem] px-4 py-2.5 lg:px-6"
+      <div className="app-workspace">
+        <div className="no-print">
+          <Header
+            menuOpen={mobileMenuOpen}
+            onMenuClick={() => setMobileMenuOpen((open) => !open)}
           />
         </div>
-      )}
-      <main className="main-content" id="main-content">
-        {children}
-        <Outlet />
-      </main>
+        {resolvedBreadcrumbs.length > 0 && (
+          <div className="app-breadcrumbs no-print">
+            <Breadcrumbs
+              items={resolvedBreadcrumbs}
+              className="mx-auto max-w-[120rem] px-4 py-2.5 lg:px-6"
+            />
+          </div>
+        )}
+        <main className="main-content app-content" id="main-content">
+          {children}
+          <Outlet />
+        </main>
+      </div>
     </div>
   );
 }
 
 export function AuthLayout({ children }: LayoutProps) {
   return (
-    <div className="grid min-h-screen bg-neutral-50 lg:grid-cols-[minmax(0,1fr)_560px] 2xl:grid-cols-[minmax(0,1fr)_640px]">
+    <div className="auth-layout grid min-h-screen bg-neutral-50 lg:grid-cols-[minmax(0,1fr)_560px] 2xl:grid-cols-[minmax(0,1fr)_640px]">
       <aside className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-primary-900 via-primary-800 to-primary-700 p-12 text-white lg:flex">
         <img
           src={heroImage}

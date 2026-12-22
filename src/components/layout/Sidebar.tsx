@@ -16,7 +16,6 @@ import { Button } from '../ui/button';
 import { AvatarInitials } from '../ui/avatar-initials';
 import { RoleBadge } from '../ui/role-badge';
 import { useAuthStore } from '../../store/authStore';
-import type { UserRole } from '../../types';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -66,6 +65,47 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
 
   return (
     <>
+      <aside className="app-sidebar" aria-label="Primary navigation">
+        <Link to={getDashboardRoute()} className="app-sidebar-brand">
+          <span className="app-sidebar-brand-mark">
+            <HeartPulse className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <span>ANC<span className="app-sidebar-brand-light">-Track</span></span>
+        </Link>
+        <p className="app-sidebar-section-label">WORKSPACE</p>
+        <nav className="app-sidebar-nav">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active =
+              location.pathname === item.href ||
+              (item.href !== getDashboardRoute() && location.pathname.startsWith(`${item.href}/`));
+            return (
+              <Link
+                key={item.name}
+                to={item.href}
+                className={cn('app-sidebar-link', active && 'is-active')}
+                aria-current={active ? 'page' : undefined}
+              >
+                <Icon className="h-[1.1rem] w-[1.1rem]" aria-hidden="true" />
+                {item.name}
+              </Link>
+            );
+          })}
+        </nav>
+        <div className="app-sidebar-profile">
+          <Link to="/profile" className="app-sidebar-user">
+            <AvatarInitials name={user.name} size="md" />
+            <span className="app-sidebar-user-copy">
+              <strong title={user.name}>{user.name}</strong>
+              <RoleBadge
+                role={user.role}
+                size="sm"
+                className="app-sidebar-role-badge"
+              />
+            </span>
+          </Link>
+        </div>
+      </aside>
       {isOpen && (
         <button
           type="button"
@@ -76,7 +116,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
       )}
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-50 w-72 transform border-r border-neutral-200 bg-white transition-transform duration-200 md:hidden',
+          'app-mobile-sidebar fixed inset-y-0 left-0 z-50 w-72 transform border-r border-neutral-200 bg-white transition-transform duration-200 md:hidden',
           isOpen ? 'translate-x-0' : '-translate-x-full'
         )}
         aria-label="Mobile navigation"
@@ -129,7 +169,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
               <AvatarInitials name={user.name} size="md" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold text-neutral-900">{user.name}</p>
-                <RoleBadge role={user.role as UserRole} size="sm" />
+                <RoleBadge role={user.role} size="sm" />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-2">
