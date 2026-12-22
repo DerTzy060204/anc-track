@@ -22,7 +22,7 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import { patientService, visitService } from '../../services/api';
 import { formatDate, formatShortDate, getFullName, getVisitStatus } from '../../lib/utils';
 import { ROUTES } from '../../constants';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { toast } from '../../hooks/use-toast';
 import type { Patient } from '../../types';
 import { RiskBadge } from '../../components/ui/risk-badge';
@@ -41,6 +41,7 @@ import {
 } from '../../components/ui/dialog';
 
 export function PatientsListPage() {
+  const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -380,11 +381,11 @@ export function PatientsListPage() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem asChild>
-                  <Link to={ROUTES.PATIENT_DETAIL.replace(':id', patient.id)}>
+                <DropdownMenuItem
+                  onSelect={() => navigate(ROUTES.PATIENT_DETAIL.replace(':id', encodeURIComponent(patient.id)))}
+                >
                     <Eye className="mr-2 h-4 w-4" />
                     View Details
-                  </Link>
                 </DropdownMenuItem>
                 {(isRole('admin') || isRole('healthcare_worker')) && (
                   <DropdownMenuItem

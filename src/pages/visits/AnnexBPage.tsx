@@ -7,6 +7,7 @@ import { ArrowLeft, Plus, Edit, FileText, Download, AlertTriangle, CheckCircle, 
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
+import { DatePickerInput } from '../../components/ui/date-picker';
 import { SelectField } from '../../components/ui/select';
 import { Textarea } from '../../components/ui/textarea';
 import { Checkbox } from '../../components/ui/checkbox';
@@ -17,6 +18,7 @@ import { toast } from '../../hooks/use-toast';
 import { ROUTES } from '../../constants';
 import { LAB_FLOW_SHEET_CONFIG } from '../../constants';
 import { formatShortDate } from '../../lib/utils';
+import { getAccessToken } from '../../services/serverApi';
 import type { LabResult, VisitNumber } from '../../types';
 
 type LabEntryFormData = Pick<LabResult, 'testType' | 'testName' | 'isAbnormal' | 'dateDone' | 'visitNumber'> &
@@ -30,6 +32,7 @@ export function AnnexBPage() {
   const [editingLab, setEditingLab] = useState<LabResult | null>(null);
   const [showLabForm, setShowLabForm] = useState(false);
   const [activeVisit, setActiveVisit] = useState<VisitNumber>(1);
+  const canEditLabs = user?.role === 'lab_staff';
   
   const { data: patient } = useQuery({
     queryKey: ['patient', 'detail', patientId],
@@ -50,24 +53,36 @@ export function AnnexBPage() {
   });
   
   const saveLabMutation = useMutation({
-    mutationFn: (data: Partial<LabResult> & { id?: string }) => {
-      if (data.id) {
-        return labService.update(data.id, data, user?.id || '');
+    mutationFn: (data: Partial<LabResult> & { id?: string; attachmentFile?: File }) => {
+      if (!canEditLabs) throw new Error('Only laboratory staff can add or edit lab results.');
+      const { attachmentFile, ...labData } = data;
+      if (labData.id) {
+        return labService.update(labData.id, labData, user?.id || '').then(async (response) => {
+          if (response.success && response.data && attachmentFile) {
+            await labService.uploadAttachment(response.data.id, attachmentFile);
+          }
+          return response;
+        });
       }
       if (!patientId) throw new Error('Patient ID is required to add a lab result');
       return labService.create({
         patientId: patientId || '',
-        visitNumber: data.visitNumber || 1,
-        testType: data.testType || 'other',
-        testName: data.testName || '',
-        value: data.value,
-        unit: data.unit,
-        referenceRange: data.referenceRange,
-        isAbnormal: data.isAbnormal || false,
-        dateDone: data.dateDone || new Date().toISOString().split('T')[0],
+        visitNumber: labData.visitNumber || 1,
+        testType: labData.testType || 'other',
+        testName: labData.testName || '',
+        value: labData.value,
+        unit: labData.unit,
+        referenceRange: labData.referenceRange,
+        isAbnormal: labData.isAbnormal || false,
+        dateDone: labData.dateDone || new Date().toISOString().split('T')[0],
         performedBy: user?.id || '',
-        attachmentUrl: data.attachmentUrl,
-        notes: data.notes,
+        attachmentUrl: labData.attachmentUrl,
+        notes: labData.notes,
+      }).then(async (response) => {
+        if (response.success && response.data && attachmentFile) {
+          await labService.uploadAttachment(response.data.id, attachmentFile);
+        }
+        return response;
       });
     },
     onSuccess: (response) => {
@@ -98,6 +113,10 @@ export function AnnexBPage() {
   
   // Get labs for current active visit
   const visitLabs = labs?.filter(l => l.visitNumber === activeVisit) || [];
+  const missingRequiredLabs = LAB_FLOW_SHEET_CONFIG.tests.filter((test) =>
+    test.requiredVisits.includes(activeVisit) &&
+    !labs?.some((lab) => lab.visitNumber === activeVisit && lab.testType === test.type),
+  );
   
   // Create a map of lab results by test type for the active visit
   const labMap = new Map(visitLabs.map(l => [l.testType, l]));
@@ -122,10 +141,12 @@ export function AnnexBPage() {
           </p>
         </div>
         <div className="no-print flex items-center gap-2">
-          <Button variant="outline" onClick={() => { setEditingLab(null); setShowLabForm(true); }}>
-            <Plus className="mr-2 h-4 w-4" />
-            Add Lab Result
-          </Button>
+          {canEditLabs && (
+            <Button variant="outline" onClick={() => { setEditingLab(null); setShowLabForm(true); }}>
+              <Plus className="mr-2 h-4 w-4" />
+              Add Lab Result
+            </Button>
+          )}
           <Button
             variant="outline"
             onClick={() => {
@@ -198,6 +219,19 @@ export function AnnexBPage() {
           </div>
         </CardContent>
       </Card>
+
+      {missingRequiredLabs.length > 0 && (
+        <Card className="no-print border-yellow-200 bg-yellow-50">
+          <CardContent className="pt-6">
+            <p className="font-semibold text-yellow-900">
+              {missingRequiredLabs.length} required lab {missingRequiredLabs.length === 1 ? 'result' : 'results'} missing for Visit {activeVisit}
+            </p>
+            <p className="mt-1 text-sm text-yellow-800">
+              {missingRequiredLabs.map((test) => test.name).join(', ')}
+            </p>
+          </CardContent>
+        </Card>
+      )}
       
       {/* Lab Flow Sheet Table */}
       <Card>
@@ -274,7 +308,7 @@ export function AnnexBPage() {
                         );
                       })}
                       <TableCell className="no-print">
-                        {lab && (
+                        {lab && canEditLabs && (
                           <div className="flex items-center justify-center gap-1">
                             <Button variant="ghost" size="icon" onClick={() => { setEditingLab(lab); setShowLabForm(true); }}>
                               <Edit className="h-4 w-4" />
@@ -337,7 +371,7 @@ function LabEntryForm({ editingLab, activeVisit, onCancel, onSave, isLoading }: 
   editingLab: LabResult | null;
   activeVisit: VisitNumber;
   onCancel: () => void;
-  onSave: (data: LabEntryFormData) => void;
+  onSave: (data: LabEntryFormData & { attachmentFile?: File }) => void;
   isLoading: boolean;
 }) {
   const initialTest = LAB_FLOW_SHEET_CONFIG.tests.find((test) => test.type === editingLab?.testType) ??
@@ -356,6 +390,39 @@ function LabEntryForm({ editingLab, activeVisit, onCancel, onSave, isLoading }: 
     notes: editingLab?.notes || '',
     visitNumber: editingLab?.visitNumber || activeVisit,
   });
+  const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
+
+  const updateValue = (value: string) => {
+    const numericValue = Number(value);
+    const test = LAB_FLOW_SHEET_CONFIG.tests.find((item) => item.type === formData.testType);
+    let isAbnormal = false;
+    if (test && Number.isFinite(numericValue) && 'refRange' in test) {
+      const standardRange = String(test.refRange).match(/^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)$/);
+      if (standardRange) {
+        isAbnormal = numericValue < Number(standardRange[1]) || numericValue > Number(standardRange[2]);
+      } else if (test.type === 'ogtt_75g') {
+        isAbnormal = numericValue >= 92;
+      }
+    }
+    setFormData({ ...formData, value, isAbnormal });
+  };
+
+  const downloadAttachment = async () => {
+    if (!editingLab?.attachmentUrl) return;
+    const token = getAccessToken();
+    const response = await fetch(editingLab.attachmentUrl, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: 'include',
+    });
+    if (!response.ok) throw new Error('Unable to download the attachment.');
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = editingLab.testName || 'lab-attachment';
+    link.click();
+    URL.revokeObjectURL(url);
+  };
   
   return (
     <Card className="border-primary-200">
@@ -410,7 +477,7 @@ function LabEntryForm({ editingLab, activeVisit, onCancel, onSave, isLoading }: 
           <Input
             label="Value"
             value={formData.value}
-            onChange={(e) => setFormData({...formData, value: e.target.value})}
+            onChange={(e) => updateValue(e.target.value)}
           />
           <Input
             label="Unit"
@@ -430,18 +497,26 @@ function LabEntryForm({ editingLab, activeVisit, onCancel, onSave, isLoading }: 
         </div>
         
         <div className="grid gap-4 sm:grid-cols-2">
-          <Input
+          <DatePickerInput
             label="Date Done"
-            type="date"
             value={formData.dateDone}
-            onChange={(e) => setFormData({...formData, dateDone: e.target.value})}
+            onChange={(dateDone) => setFormData({...formData, dateDone})}
           />
-          <Input
-            label="Attachment URL"
-            value={formData.attachmentUrl}
-            onChange={(e) => setFormData({...formData, attachmentUrl: e.target.value})}
-            placeholder="PDF/Image URL"
-          />
+          <div className="space-y-2">
+            <label className="text-sm font-medium" htmlFor="lab-attachment">Attachment (PDF, JPEG, PNG, or WebP)</label>
+            <input
+              id="lab-attachment"
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+              className="block h-10 w-full rounded-md border border-neutral-300 px-3 py-2 text-sm"
+              onChange={(event) => setAttachmentFile(event.target.files?.[0] || null)}
+            />
+            {editingLab?.attachmentUrl && (
+              <Button type="button" variant="link" size="sm" onClick={() => void downloadAttachment()}>
+                Download existing attachment
+              </Button>
+            )}
+          </div>
         </div>
         
         <Textarea
@@ -454,7 +529,7 @@ function LabEntryForm({ editingLab, activeVisit, onCancel, onSave, isLoading }: 
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={onCancel}>Cancel</Button>
           <Button
-            onClick={() => onSave(formData)}
+            onClick={() => onSave({ ...formData, attachmentFile: attachmentFile || undefined })}
             disabled={isLoading || !formData.testName.trim() || !formData.value.trim() || !formData.dateDone}
           >
             {isLoading ? 'Saving...' : editingLab ? 'Update' : 'Add Result'}

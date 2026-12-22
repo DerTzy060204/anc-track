@@ -33,8 +33,7 @@ import {
 import type { PersonInfo, SpousePartnerInfo, Address } from '../../types';
 import { Stepper } from '../../components/ui/stepper';
 import { FormField, FormInput, FormSelect, FormCheckbox, FormTextarea } from '../../components/ui/form-field';
-import { DatePicker } from '../../components/ui/date-picker';
-import { format } from 'date-fns';
+import { DatePickerInput } from '../../components/ui/date-picker';
 import { cn } from '../../lib/utils';
 import lagunaBarangays from '../../constants/lagunaBarangays.json';
 
@@ -300,15 +299,10 @@ export function PatientRegistrationPage() {
     setValue,
   ]);
 
-  const handleBirthdayChange = (date: Date | null) => {
-    if (!date) {
-      setValue('info.birthday', '', { shouldValidate: true });
-      setValue('info.age', 0, { shouldValidate: true });
-      return;
-    }
-
-    setValue('info.birthday', format(date, 'yyyy-MM-dd'), { shouldValidate: true });
-    setValue('info.age', calculateAge(date), { shouldValidate: true });
+  const handleBirthdayChange = (birthday: string) => {
+    const date = birthday ? new Date(`${birthday}T00:00:00`) : null;
+    setValue('info.birthday', birthday, { shouldValidate: true });
+    setValue('info.age', date ? calculateAge(date) : 0, { shouldValidate: true });
   };
 
   const onSubmit = async (data: RegistrationFormData) => {
@@ -732,9 +726,9 @@ export function PatientRegistrationPage() {
                   {...register('info.age', { valueAsNumber: true })}
                   error={errors.info?.age}
                 />
-                <DatePicker
+                <DatePickerInput
                   label="Birthday"
-                  value={watchedValues.info?.birthday ? new Date(watchedValues.info.birthday) : undefined}
+                  value={watchedValues.info?.birthday}
                   onChange={handleBirthdayChange}
                   maxDate={new Date()}
                   error={errors.info?.birthday?.message}
@@ -948,11 +942,12 @@ export function PatientRegistrationPage() {
                       {...register('spousePartner.age', { valueAsNumber: true })}
                       error={errors.spousePartner?.age}
                     />
-                    <DatePicker
+                    <DatePickerInput
                       label="Birthday"
-                      value={watchedValues.spousePartner?.birthday ? new Date(watchedValues.spousePartner.birthday) : undefined}
-                      onChange={(date) => {
-                        setValue('spousePartner.birthday', date ? format(date, 'yyyy-MM-dd') : '', { shouldValidate: true });
+                      value={watchedValues.spousePartner?.birthday}
+                      onChange={(birthday) => {
+                        const date = birthday ? new Date(`${birthday}T00:00:00`) : null;
+                        setValue('spousePartner.birthday', birthday, { shouldValidate: true });
                         setValue('spousePartner.age', date ? calculateAge(date) : 0, { shouldValidate: true });
                       }}
                       maxDate={new Date()}

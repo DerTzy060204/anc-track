@@ -107,7 +107,8 @@ export function getFullName(person: PersonInfo): string {
   return parts.join(' ');
 }
 
-export function formatAddress(address: Address): string {
+export function formatAddress(address?: Address | null): string {
+  if (!address) return 'Not recorded';
   const parts = [address.street, address.barangay, address.city, address.province, address.zipCode].filter(Boolean);
   return parts.join(', ');
 }

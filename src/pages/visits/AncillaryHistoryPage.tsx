@@ -2,7 +2,7 @@
 
 import { Link, useParams } from 'react-router-dom';
 import { useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -11,6 +11,7 @@ import { ArrowLeft, AlertTriangle, Eye, EyeOff, Printer } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
+import { DatePickerInput } from '../../components/ui/date-picker';
 import { SelectField } from '../../components/ui/select';
 import { Textarea } from '../../components/ui/textarea';
 import { Checkbox } from '../../components/ui/checkbox';
@@ -274,6 +275,7 @@ export function AncillaryHistoryPage() {
   const {
     register,
     handleSubmit,
+    control,
     watch,
     setValue,
     reset,
@@ -413,11 +415,19 @@ export function AncillaryHistoryPage() {
                 <div className="p-4 bg-gray-50 rounded-lg">
                   <h4 className="font-medium mb-3">Oral Health</h4>
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <Input
-                      label="Last Dentist Visit"
-                      type="date"
-                      max={new Date().toISOString().split('T')[0]}
-                      {...register('personalSocial.oralHealth.lastDentistVisit')}
+                    <Controller
+                      name="personalSocial.oralHealth.lastDentistVisit"
+                      control={control}
+                      render={({ field }) => (
+                        <DatePickerInput
+                          label="Last Dentist Visit"
+                          value={field.value}
+                          onChange={field.onChange}
+                          onBlur={field.onBlur}
+                          name={field.name}
+                          maxDate={new Date()}
+                        />
+                      )}
                     />
                     <div className="space-y-2">
                       <p className="text-sm font-medium">Received any of the following in the last 6 months</p>
@@ -493,11 +503,19 @@ export function AncillaryHistoryPage() {
                     {...register('personalSocial.smoking.status')}
                   />
                   {watch('personalSocial.smoking.status') === 'prior_pregnancy' && (
-                    <Input
-                      label="Date Stopped"
-                      type="date"
-                      max={new Date().toISOString().split('T')[0]}
-                      {...register('personalSocial.smoking.dateStopped')}
+                    <Controller
+                      name="personalSocial.smoking.dateStopped"
+                      control={control}
+                      render={({ field }) => (
+                        <DatePickerInput
+                          label="Date Stopped"
+                          value={field.value}
+                          onChange={field.onChange}
+                          onBlur={field.onBlur}
+                          name={field.name}
+                          maxDate={new Date()}
+                        />
+                      )}
                     />
                   )}
                   <Checkbox

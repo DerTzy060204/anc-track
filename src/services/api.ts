@@ -220,36 +220,15 @@ export const userService = {
 
 export const patientService = {
   async getAll(params?: QueryParams): Promise<PaginatedResponse<Patient>> {
-    let patients = getStorage<Patient>(STORAGE_KEYS.PATIENTS);
-    
-    if (params?.search) {
-      const search = params.search.toLowerCase();
-      patients = patients.filter(p => 
-        p.info.surname.toLowerCase().includes(search) ||
-        p.info.firstName.toLowerCase().includes(search) ||
-        p.patientNumber.toLowerCase().includes(search) ||
-        p.info.philHealthId?.toLowerCase().includes(search)
-      );
-    }
-    
-    if (params?.sortBy) {
-      patients.sort((a, b) => {
-        const aVal = a[params.sortBy as keyof Patient];
-        const bVal = b[params.sortBy as keyof Patient];
-        const order = params.sortOrder === 'desc' ? -1 : 1;
-        return aVal > bVal ? order : -order;
-      });
-    } else {
-      patients.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
-    }
-    
+    const query = new URLSearchParams();
+    if (params?.search) query.set('search', params.search);
+    const result = await serverApi.request<{ data: Patient[] }>(`/patients${query.size ? `?${query.toString()}` : ''}`);
+    const patients = result.data || [];
     const page = params?.page || 1;
     const pageSize = params?.pageSize || 10;
     const start = (page - 1) * pageSize;
-    const end = start + pageSize;
-    
     return {
-      data: patients.slice(start, end),
+      data: patients.slice(start, start + pageSize),
       total: patients.length,
       page,
       pageSize,
@@ -258,135 +237,52 @@ export const patientService = {
   },
 
   async getById(id: string): Promise<ApiResponse<Patient>> {
-    const patients = getStorage<Patient>(STORAGE_KEYS.PATIENTS);
-    const patient = patients.find(p => p.id === id);
-    
-    if (patient) {
-      createAuditLog({
-        userId: 'current', // Will be replaced by actual user in component
-        userName: 'Current User',
-        userRole: 'healthcare_worker',
-        action: 'read',
-        resourceType: 'patient',
-        resourceId: id,
-      });
+    try {
+      const result = await serverApi.request<{ data: Patient }>(`/patients/${encodeURIComponent(id)}`);
+      return { data: result.data, error: null, success: true };
+    } catch (error) {
+      return { data: null, error: error instanceof Error ? error.message : 'Patient not found', success: false };
     }
-    
-    return { data: patient || null, error: patient ? null : 'Patient not found', success: !!patient };
   },
 
   async create(data: Omit<Patient, 'id' | 'patientNumber' | 'createdAt' | 'updatedAt' | 'createdBy' | 'updatedBy' | 'ancillaryHistory'> & {
     createdBy: string;
     ancillaryHistory?: Patient['ancillaryHistory'];
   }): Promise<ApiResponse<Patient>> {
-    const patients = getStorage<Patient>(STORAGE_KEYS.PATIENTS);
-    const now = generateTimestamp();
-    const patient: Patient = {
-      ...data,
-      id: generateId('patient_'),
-      patientNumber: generatePatientNumber(),
-      ancillaryHistory: data.ancillaryHistory || {
-        personalSocial: {
-          oralHealth: {},
-          dietaryIntake: {
-            highSugar: false,
-            highFat: false,
-            highSalt: false,
-            lowFiber: false,
-            balancedDiet: false,
-          },
-          smoking: { status: 'never' },
-          alcohol: { status: 'never' },
-          substanceUse: { status: 'never' },
-          mentalHealthTrauma: {
-            historyIpv: false,
-            currentIpv: false,
-            historyPsychologicalDisturbance: false,
-          },
-        },
-        familyHistory: {
-          birthDefects: false,
-          infectiousContacts: { tb: false, leprosy: false, others: '' },
-          conditions: {
-            hypertension: false,
-            stroke: false,
-            heartDisease: false,
-            highCholesterol: false,
-            earlyHeartAttack: false,
-            diabetes: false,
-            mentalNeurologicalSubstance: false,
-            cancer: false,
-          },
-        },
-        pastMedicalHistory: {},
-      },
-      createdAt: now,
-      updatedAt: now,
-      createdBy: data.createdBy,
-      updatedBy: data.createdBy,
-    };
-    patients.push(patient);
-    setStorage(STORAGE_KEYS.PATIENTS, patients);
-    
-    createAuditLog({
-      userId: data.createdBy,
-      userName: 'Current User',
-      userRole: 'healthcare_worker',
-      action: 'create',
-      resourceType: 'patient',
-      resourceId: patient.id,
-    });
-    
-    return { data: patient, error: null, success: true };
+    try {
+      const result = await serverApi.request<{ data: Patient }>('/patients', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      });
+      return { data: result.data, error: null, success: true };
+    } catch (error) {
+      return { data: null, error: error instanceof Error ? error.message : 'Unable to create patient', success: false };
+    }
   },
 
   async update(id: string, data: Partial<Patient>, userId: string): Promise<ApiResponse<Patient>> {
-    const patients = getStorage<Patient>(STORAGE_KEYS.PATIENTS);
-    const index = patients.findIndex(p => p.id === id);
-    if (index === -1) return { data: null, error: 'Patient not found', success: false };
-    
-    const oldPatient = { ...patients[index] };
-    const updated = { ...patients[index], ...data, updatedAt: generateTimestamp(), updatedBy: userId };
-    patients[index] = updated;
-    setStorage(STORAGE_KEYS.PATIENTS, patients);
-    
-    createAuditLog({
-      userId,
-      userName: 'Current User',
-      userRole: 'healthcare_worker',
-      action: 'update',
-      resourceType: 'patient',
-      resourceId: id,
-      oldValue: oldPatient,
-      newValue: updated,
-    });
-    
-    return { data: updated, error: null, success: true };
+    try {
+      const result = await serverApi.request<{ data: Patient }>(`/patients/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      });
+      return { data: result.data, error: null, success: true };
+    } catch (error) {
+      return { data: null, error: error instanceof Error ? error.message : 'Unable to update patient', success: false };
+    }
   },
 
   async delete(id: string, userId: string): Promise<ApiResponse<void>> {
-    const patients = getStorage<Patient>(STORAGE_KEYS.PATIENTS);
-    const index = patients.findIndex(p => p.id === id);
-    if (index === -1) return { data: null, error: 'Patient not found', success: false };
-    
-    patients.splice(index, 1);
-    setStorage(STORAGE_KEYS.PATIENTS, patients);
-    
-    createAuditLog({
-      userId,
-      userName: 'Current User',
-      userRole: 'healthcare_worker',
-      action: 'delete',
-      resourceType: 'patient',
-      resourceId: id,
-    });
-    
-    return { data: undefined, error: null, success: true };
+    try {
+      await serverApi.request<void>(`/patients/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      return { data: undefined, error: null, success: true };
+    } catch (error) {
+      return { data: null, error: error instanceof Error ? error.message : 'Unable to delete patient', success: false };
+    }
   },
 
   async getVisits(patientId: string): Promise<ANCVisit[]> {
-    const visits = getStorage<ANCVisit>(STORAGE_KEYS.VISITS);
-    return visits.filter(v => v.patientId === patientId).sort((a, b) => a.visitNumber - b.visitNumber);
+    return serverApi.request<ANCVisit[]>(`/visits?patientId=${encodeURIComponent(patientId)}`);
   },
 };
 
@@ -396,87 +292,55 @@ export const patientService = {
 
 export const visitService = {
   async getAll(params?: { patientId?: string }): Promise<ApiResponse<ANCVisit[]>> {
-    const visits = getStorage<ANCVisit>(STORAGE_KEYS.VISITS);
-    const filtered = params?.patientId
-      ? visits.filter((visit) => visit.patientId === params.patientId)
-      : visits;
-    return { data: filtered, error: null, success: true };
+    const suffix = params?.patientId
+      ? `?patientId=${encodeURIComponent(params.patientId)}`
+      : '';
+    try {
+      const visits = await serverApi.request<ANCVisit[]>(`/visits${suffix}`);
+      return { data: visits, error: null, success: true };
+    } catch (error) {
+      return { data: null, error: error instanceof Error ? error.message : 'Unable to load visits', success: false };
+    }
   },
 
   async getById(id: string): Promise<ApiResponse<ANCVisit>> {
-    const visits = getStorage<ANCVisit>(STORAGE_KEYS.VISITS);
-    const visit = visits.find(v => v.id === id);
-    return { data: visit || null, error: visit ? null : 'Visit not found', success: !!visit };
+    try {
+      const result = await serverApi.request<{ data: ANCVisit }>(`/visits/${encodeURIComponent(id)}`);
+      return { data: result.data, error: null, success: true };
+    } catch (error) {
+      return { data: null, error: error instanceof Error ? error.message : 'Visit not found', success: false };
+    }
   },
 
   async create(data: Omit<ANCVisit, 'id' | 'recordedAt' | 'updatedAt' | 'recordedByName'> & { recordedBy: string; recordedByName: string }): Promise<ApiResponse<ANCVisit>> {
-    const visits = getStorage<ANCVisit>(STORAGE_KEYS.VISITS);
-    const now = generateTimestamp();
-    const visit: ANCVisit = {
-      ...data,
-      id: generateId('visit_'),
-      recordedAt: now,
-      updatedAt: now,
-      status: 'draft',
-    };
-    visits.push(visit);
-    setStorage(STORAGE_KEYS.VISITS, visits);
-    
-    createAuditLog({
-      userId: data.recordedBy,
-      userName: data.recordedByName,
-      userRole: 'healthcare_worker',
-      action: 'create',
-      resourceType: 'visit',
-      resourceId: visit.id,
-    });
-    
-    return { data: visit, error: null, success: true };
+    try {
+      const result = await serverApi.request<{ data: ANCVisit }>('/visits', {
+        method: 'POST',
+        body: JSON.stringify({
+          patientId: data.patientId,
+          visitNumber: data.visitNumber,
+          dateOfConsult: data.dateOfConsult,
+          aogByLmp: data.aogByLmp,
+          aogByUtz: data.aogByUtz,
+          status: 'draft',
+        }),
+      });
+      return { data: result.data, error: null, success: true };
+    } catch (error) {
+      return { data: null, error: error instanceof Error ? error.message : 'Unable to create visit', success: false };
+    }
   },
 
   async update(id: string, data: Partial<ANCVisit>, userId: string, userName: string, userRole: UserRole): Promise<ApiResponse<ANCVisit>> {
-    const isUpdatingDoctorOnlyFields =
-      data.abdominalExam !== undefined ||
-      data.otherPhysicalExam !== undefined ||
-      data.diagnosis !== undefined ||
-      data.plansReferrals !== undefined;
-    if (isUpdatingDoctorOnlyFields && userRole !== 'doctor') {
-      return { data: null, error: 'Only doctors can update clinical exam findings, diagnosis, and plans/referrals', success: false };
+    try {
+      const result = await serverApi.request<{ data: ANCVisit }>(`/visits/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      });
+      return { data: result.data, error: null, success: true };
+    } catch (error) {
+      return { data: null, error: error instanceof Error ? error.message : 'Unable to update visit', success: false };
     }
-
-    const visits = getStorage<ANCVisit>(STORAGE_KEYS.VISITS);
-    const index = visits.findIndex(v => v.id === id);
-    if (index === -1) return { data: null, error: 'Visit not found', success: false };
-    
-    const oldVisit = { ...visits[index] };
-    const clinicalSectionsChanged =
-      data.abdominalExam !== undefined ||
-      data.otherPhysicalExam !== undefined ||
-      data.diagnosis !== undefined ||
-      data.plansReferrals !== undefined;
-    const reopenForClinicalCorrection = oldVisit.status === 'endorsed' && clinicalSectionsChanged;
-    const updated = {
-      ...visits[index],
-      ...data,
-      ...(reopenForClinicalCorrection ? { status: 'completed' as const, endorsedByDoctor: undefined } : {}),
-      updatedAt: generateTimestamp(),
-      updatedBy: userId,
-    };
-    visits[index] = updated;
-    setStorage(STORAGE_KEYS.VISITS, visits);
-    
-    createAuditLog({
-      userId,
-      userName,
-      userRole,
-      action: 'update',
-      resourceType: 'visit',
-      resourceId: id,
-      oldValue: oldVisit,
-      newValue: updated,
-    });
-    
-    return { data: updated, error: null, success: true };
   },
 
   async updateClinicalSections(
@@ -518,14 +382,7 @@ export const visitService = {
     if (!signature.trim()) {
       return { data: null, error: 'An electronic signature is required', success: false };
     }
-    const visit = getStorage<ANCVisit>(STORAGE_KEYS.VISITS).find((candidate) => candidate.id === id);
-    if (!visit) return { data: null, error: 'Visit not found', success: false };
-    if (visit.status !== 'completed') {
-      return { data: null, error: 'Only completed visits can be endorsed', success: false };
-    }
-
     return this.update(id, { 
-      status: 'endorsed',
       endorsedByDoctor: {
         name: userName,
         role: 'doctor',
@@ -554,63 +411,55 @@ export const visitService = {
 
 export const labService = {
   async getAll(params: { patientId: string }): Promise<LabResult[]> {
-    const labs = getStorage<LabResult>(STORAGE_KEYS.LABS);
-    return labs.filter((lab) => lab.patientId === params.patientId);
+    return serverApi.request<LabResult[]>(`/labs?patientId=${encodeURIComponent(params.patientId)}`);
   },
 
   async getByPatient(patientId: string): Promise<LabResult[]> {
-    const labs = getStorage<LabResult>(STORAGE_KEYS.LABS);
-    return labs.filter(l => l.patientId === patientId).sort((a, b) => a.visitNumber - b.visitNumber);
+    const labs = await this.getAll({ patientId });
+    return labs.sort((a, b) => a.visitNumber - b.visitNumber);
   },
 
   async getByVisit(patientId: string, visitNumber: number): Promise<LabResult[]> {
-    const labs = getStorage<LabResult>(STORAGE_KEYS.LABS);
-    return labs.filter(l => l.patientId === patientId && l.visitNumber === visitNumber);
+    const labs = await this.getAll({ patientId });
+    return labs.filter(l => l.visitNumber === visitNumber);
   },
 
   async create(data: Omit<LabResult, 'id' | 'createdAt' | 'updatedAt'>): Promise<ApiResponse<LabResult>> {
-    const labs = getStorage<LabResult>(STORAGE_KEYS.LABS);
-    const now = generateTimestamp();
-    const lab: LabResult = {
-      ...data,
-      id: generateId('lab_'),
-      createdAt: now,
-      updatedAt: now,
-    };
-    labs.push(lab);
-    setStorage(STORAGE_KEYS.LABS, labs);
-    
-    createAuditLog({
-      userId: data.performedBy,
-      userName: 'Current User',
-      userRole: 'lab_staff',
-      action: 'create',
-      resourceType: 'lab',
-      resourceId: lab.id,
-    });
-    
-    return { data: lab, error: null, success: true };
+    try {
+      const result = await serverApi.request<{ data: LabResult }>('/labs', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      });
+      return { data: result.data, error: null, success: true };
+    } catch (error) {
+      return { data: null, error: error instanceof Error ? error.message : 'Unable to save lab result', success: false };
+    }
   },
 
   async update(id: string, data: Partial<LabResult>, userId: string): Promise<ApiResponse<LabResult>> {
-    const labs = getStorage<LabResult>(STORAGE_KEYS.LABS);
-    const index = labs.findIndex(l => l.id === id);
-    if (index === -1) return { data: null, error: 'Lab result not found', success: false };
-    
-    const updated = { ...labs[index], ...data, updatedAt: generateTimestamp() };
-    labs[index] = updated;
-    setStorage(STORAGE_KEYS.LABS, labs);
-    
-    createAuditLog({
-      userId,
-      userName: 'Current User',
-      userRole: 'lab_staff',
-      action: 'update',
-      resourceType: 'lab',
-      resourceId: id,
-    });
-    
-    return { data: updated, error: null, success: true };
+    try {
+      const result = await serverApi.request<{ data: LabResult }>(`/labs/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      });
+      return { data: result.data, error: null, success: true };
+    } catch (error) {
+      return { data: null, error: error instanceof Error ? error.message : 'Unable to update lab result', success: false };
+    }
+  },
+
+  async uploadAttachment(id: string, file: File): Promise<ApiResponse<{ url: string }>> {
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const result = await serverApi.request<{ data: { url: string } }>(`/labs/${encodeURIComponent(id)}/attachment`, {
+        method: 'POST',
+        body: formData,
+      });
+      return { data: result.data, error: null, success: true };
+    } catch (error) {
+      return { data: null, error: error instanceof Error ? error.message : 'Unable to upload attachment', success: false };
+    }
   },
 };
 

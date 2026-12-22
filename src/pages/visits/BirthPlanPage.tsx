@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
 import { useParams } from 'react-router-dom';
-import { useForm, useFieldArray } from 'react-hook-form';
+import { Controller, useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useNavigate } from 'react-router-dom';
@@ -12,6 +12,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
+import { DatePickerInput } from '../../components/ui/date-picker';
 import { SelectField } from '../../components/ui/select';
 import { Checkbox } from '../../components/ui/checkbox';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/tabs';
@@ -652,13 +653,21 @@ export function BirthPlanPage() {
                     error={errors.conformeName?.message}
                     defaultValue={user?.name}
                   />
-                  <Input
-                    label="Date *"
-                    type="date"
-                    max={new Date().toISOString().split('T')[0]}
-                    {...register('conformeDate')}
-                    error={errors.conformeDate?.message}
-                    defaultValue={new Date().toISOString().split('T')[0]}
+                  <Controller
+                    name="conformeDate"
+                    control={control}
+                    render={({ field }) => (
+                      <DatePickerInput
+                        label="Date"
+                        value={field.value}
+                        onChange={field.onChange}
+                        onBlur={field.onBlur}
+                        name={field.name}
+                        maxDate={new Date()}
+                        error={errors.conformeDate?.message}
+                        required
+                      />
+                    )}
                   />
                 </div>
                 

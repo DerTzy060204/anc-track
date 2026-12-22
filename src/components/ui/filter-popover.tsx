@@ -3,6 +3,7 @@ import { X, Filter, ChevronDown } from 'lucide-react';
 import { Popover, PopoverTrigger, PopoverContent } from './popover';
 import { Button } from './button';
 import { Input } from './input';
+import { DatePickerInput } from './date-picker';
 import { SelectField } from './select';
 import { Checkbox } from './checkbox';
 import { Badge } from './badge';
@@ -138,17 +139,21 @@ export function FilterPopover({
                   )}
                   {config.type === 'dateRange' && (
                     <div className="grid gap-2 sm:grid-cols-2">
-                      <Input
-                        type="date"
+                      <DatePickerInput
                         placeholder="From"
                         value={value?.from || ''}
-                        onChange={(e) => handleFilterChange(config.key, { ...value, from: e.target.value })}
+                        onChange={(from) => {
+                          const nextValue = { ...value, from };
+                          handleFilterChange(config.key, nextValue.from || nextValue.to ? nextValue : '');
+                        }}
                       />
-                      <Input
-                        type="date"
+                      <DatePickerInput
                         placeholder="To"
                         value={value?.to || ''}
-                        onChange={(e) => handleFilterChange(config.key, { ...value, to: e.target.value })}
+                        onChange={(to) => {
+                          const nextValue = { ...value, to };
+                          handleFilterChange(config.key, nextValue.from || nextValue.to ? nextValue : '');
+                        }}
                       />
                     </div>
                   )}

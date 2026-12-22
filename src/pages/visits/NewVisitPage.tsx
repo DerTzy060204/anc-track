@@ -5,6 +5,7 @@ import { ArrowLeft, CalendarPlus } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
+import { DatePickerInput } from '../../components/ui/date-picker';
 import { patientService, visitService } from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
 import { toast } from '../../hooks/use-toast';
@@ -168,11 +169,10 @@ export function NewVisitPage() {
             <>
               <p className="text-sm text-muted-foreground">This will create Visit {nextVisitNumber} as a draft and open the visit wizard.</p>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Input
+                <DatePickerInput
                   label="Consult date"
-                  type="date"
                   value={consultDate}
-                  onChange={(event) => setConsultDate(event.target.value)}
+                  onChange={setConsultDate}
                   required
                 />
                 <Input

@@ -6,6 +6,7 @@ import { Search, Filter, Download, User, FileText } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
+import { DatePickerInput } from '../../components/ui/date-picker';
 import { SelectField } from '../../components/ui/select';
 import { Badge } from '../../components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table';
@@ -128,18 +129,16 @@ export function AuditLogsPage() {
                   value={filters.action}
                   onChange={(e) => setFilters(f => ({ ...f, action: e.target.value }))}
                 />
-                <Input
-                  type="date"
+                <DatePickerInput
                   placeholder="Date From"
                   value={filters.dateFrom}
-                  onChange={(e) => setFilters(f => ({ ...f, dateFrom: e.target.value }))}
+                  onChange={(dateFrom) => setFilters(f => ({ ...f, dateFrom }))}
                   className="w-40"
                 />
-                <Input
-                  type="date"
+                <DatePickerInput
                   placeholder="Date To"
                   value={filters.dateTo}
-                  onChange={(e) => setFilters(f => ({ ...f, dateTo: e.target.value }))}
+                  onChange={(dateTo) => setFilters(f => ({ ...f, dateTo }))}
                   className="w-40"
                 />
                 <Button variant="outline" onClick={() => setFilters({

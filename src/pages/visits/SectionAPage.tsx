@@ -1,7 +1,7 @@
 // Section A: OB-Gyne History Page
 
 import { Link, useParams } from 'react-router-dom';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Controller, useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -11,6 +11,7 @@ import { ArrowLeft, Plus, Trash2, AlertTriangle, Printer } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
+import { DatePickerInput } from '../../components/ui/date-picker';
 import { SelectField } from '../../components/ui/select';
 import { Textarea } from '../../components/ui/textarea';
 import { Checkbox } from '../../components/ui/checkbox';
@@ -223,6 +224,17 @@ const CONTRACEPTIVE_METHOD_FIELDS = {
 
 const parseOptionalNumber = (value: string) => (value === '' ? undefined : Number(value));
 
+function calculateEddFromLmp(lmp: string): string {
+  if (!lmp) return '';
+  const date = new Date(`${lmp}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return '';
+  date.setDate(date.getDate() + 280);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 function mergeSectionAValues(values: Partial<SectionAFormData> | OBGyneHistory): SectionAFormData {
   return {
     ...EMPTY_SECTION_A_VALUES,
@@ -297,13 +309,48 @@ export function SectionAPage() {
     control,
     name: 'obstetric',
   });
+
+  const lmp = watch('menstrual.lmp');
+  useEffect(() => {
+    if (lmp) setValue('edd', calculateEddFromLmp(lmp), { shouldValidate: true });
+  }, [lmp, setValue]);
+
+  const sectionAValues = watch();
+  const riskFlags = useMemo(() => {
+    const flags: string[] = [];
+    const age = patientQuery.data?.info.age;
+    if (typeof age === 'number' && age >= 35) flags.push('advanced_maternal_age');
+    if (typeof age === 'number' && age <= 19) flags.push('adolescent_pregnancy');
+    if (sectionAValues.sexual?.riskBehaviors) {
+      if (sectionAValues.sexual.riskBehaviors.noCondom) flags.push('no_condom');
+      if (sectionAValues.sexual.riskBehaviors.analSex) flags.push('anal_sex');
+      if (sectionAValues.sexual.riskBehaviors.multiplePartners) flags.push('multiple_partners');
+      if (sectionAValues.sexual.riskBehaviors.highRiskPartner) flags.push('high_risk_partner');
+      if (sectionAValues.sexual.riskBehaviors.partnerInjectsDrugs) flags.push('partner_injects_drugs');
+      if (sectionAValues.sexual.riskBehaviors.earlyCoitarche) flags.push('early_coitarche');
+    }
+    if (sectionAValues.sexual?.stiHistory && sectionAValues.sexual.stiHistory !== 'none') flags.push('sti_hiv_history');
+    if (sectionAValues.gynecologic?.findings === 'abnormal') flags.push('abnormal_pap_finding');
+    if (sectionAValues.abortion >= 3) flags.push('multiple_miscarriages');
+    if (sectionAValues.term === 0 && sectionAValues.gravida >= 2) flags.push('previous_preterm_or_termination');
+    return [...new Set(flags)];
+  }, [patientQuery.data, sectionAValues]);
   
   const onSubmit = async (data: SectionAFormData) => {
     setIsSubmitting(true);
     try {
       if (!patientId) throw new Error('Patient ID is missing.');
+      if (data.para !== data.term + data.preterm) {
+        throw new Error('Para must equal Term plus Preterm.');
+      }
+      if (data.living > data.term + data.preterm) {
+        throw new Error('Living children cannot exceed Term plus Preterm births.');
+      }
+      if (data.abortion > data.gravida) {
+        throw new Error('Abortion count cannot exceed Gravida.');
+      }
       const result = await patientService.update(patientId, {
-        obGyneHistory: { ...data, riskFlags: data.riskFlags || [] },
+        obGyneHistory: { ...data, riskFlags },
       }, user?.id || '');
       if (!result.success || !result.data) {
         throw new Error(result.error || 'Unable to save Section A history.');
@@ -399,12 +446,21 @@ export function SectionAPage() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Input
-                    label="Date *"
-                    type="date"
-                    max={new Date().toISOString().split('T')[0]}
-                    {...register('pregnancyTest.date')}
-                    error={errors.pregnancyTest?.date?.message}
+                  <Controller
+                    name="pregnancyTest.date"
+                    control={control}
+                    render={({ field }) => (
+                      <DatePickerInput
+                        label="Date"
+                        value={field.value}
+                        onChange={field.onChange}
+                        onBlur={field.onBlur}
+                        name={field.name}
+                        maxDate={new Date()}
+                        error={errors.pregnancyTest?.date?.message}
+                        required
+                      />
+                    )}
                   />
                   <Controller
                     name="pregnancyTest.result"
@@ -433,12 +489,21 @@ export function SectionAPage() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Input
-                    label="Date *"
-                    type="date"
-                    max={new Date().toISOString().split('T')[0]}
-                    {...register('bloodTyping.date')}
-                    error={errors.bloodTyping?.date?.message}
+                  <Controller
+                    name="bloodTyping.date"
+                    control={control}
+                    render={({ field }) => (
+                      <DatePickerInput
+                        label="Date"
+                        value={field.value}
+                        onChange={field.onChange}
+                        onBlur={field.onBlur}
+                        name={field.name}
+                        maxDate={new Date()}
+                        error={errors.bloodTyping?.date?.message}
+                        required
+                      />
+                    )}
                   />
                   <Controller
                     name="bloodTyping.result"
@@ -463,12 +528,21 @@ export function SectionAPage() {
                 <CardTitle>OB Summary</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="grid gap-4 sm:grid-cols-4">
-                  <Input
-                    label="Expected Date of Delivery *"
-                    type="date"
-                    {...register('edd')}
-                    error={errors.edd?.message}
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <Controller
+                    name="edd"
+                    control={control}
+                    render={({ field }) => (
+                      <DatePickerInput
+                        label="Expected Date of Delivery"
+                        value={field.value}
+                        onChange={field.onChange}
+                        onBlur={field.onBlur}
+                        name={field.name}
+                        error={errors.edd?.message}
+                        required
+                      />
+                    )}
                   />
                   <Input
                     label="Gravida (G) *"
@@ -486,12 +560,12 @@ export function SectionAPage() {
                     {...register('para', { valueAsNumber: true })}
                     error={errors.para?.message}
                   />
-                  <div className="sm:grid-cols-5 sm:gap-4 grid gap-4">
-                    <Input label="Term (T)" type="number" min="0" max="20" {...register('term', { valueAsNumber: true })} />
-                    <Input label="Preterm (P)" type="number" min="0" max="20" {...register('preterm', { valueAsNumber: true })} />
-                    <Input label="Abortion (A)" type="number" min="0" max="20" {...register('abortion', { valueAsNumber: true })} />
-                    <Input label="Living (L)" type="number" min="0" max="20" {...register('living', { valueAsNumber: true })} />
-                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                  <Input label="Term (T)" type="number" min="0" max="20" {...register('term', { valueAsNumber: true })} />
+                  <Input label="Preterm (P)" type="number" min="0" max="20" {...register('preterm', { valueAsNumber: true })} />
+                  <Input label="Abortion (A)" type="number" min="0" max="20" {...register('abortion', { valueAsNumber: true })} />
+                  <Input label="Living (L)" type="number" min="0" max="20" {...register('living', { valueAsNumber: true })} />
                 </div>
               </CardContent>
             </Card>
@@ -524,12 +598,21 @@ export function SectionAPage() {
                 <Separator />
                 
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Input
-                    label="First Day of Last Menstrual Period *"
-                    type="date"
-                    max={new Date().toISOString().split('T')[0]}
-                    {...register('menstrual.lmp')}
-                    error={errors.menstrual?.lmp?.message}
+                  <Controller
+                    name="menstrual.lmp"
+                    control={control}
+                    render={({ field }) => (
+                      <DatePickerInput
+                        label="First Day of Last Menstrual Period"
+                        value={field.value}
+                        onChange={field.onChange}
+                        onBlur={field.onBlur}
+                        name={field.name}
+                        maxDate={new Date()}
+                        error={errors.menstrual?.lmp?.message}
+                        required
+                      />
+                    )}
                   />
                   <Controller
                     name="menstrual.duration"
@@ -584,10 +667,18 @@ export function SectionAPage() {
                 </div>
                 
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Input
-                    label="Past Menstrual Period"
-                    type="date"
-                    {...register('menstrual.pastMenstrualPeriod')}
+                  <Controller
+                    name="menstrual.pastMenstrualPeriod"
+                    control={control}
+                    render={({ field }) => (
+                      <DatePickerInput
+                        label="Past Menstrual Period"
+                        value={field.value}
+                        onChange={field.onChange}
+                        onBlur={field.onBlur}
+                        name={field.name}
+                      />
+                    )}
                   />
                   <Controller
                     name="menstrual.dysmenorrhea"
@@ -620,11 +711,19 @@ export function SectionAPage() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Input
-                    label="Last Pap Smear Date"
-                    type="date"
-                    max={new Date().toISOString().split('T')[0]}
-                    {...register('gynecologic.lastPapSmearDate')}
+                  <Controller
+                    name="gynecologic.lastPapSmearDate"
+                    control={control}
+                    render={({ field }) => (
+                      <DatePickerInput
+                        label="Last Pap Smear Date"
+                        value={field.value}
+                        onChange={field.onChange}
+                        onBlur={field.onBlur}
+                        name={field.name}
+                        maxDate={new Date()}
+                      />
+                    )}
                   />
                   <Controller
                     name="gynecologic.papSmearMethod"
@@ -798,42 +897,30 @@ export function SectionAPage() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  <Input
-                    label="Hepatitis B"
-                    type="date"
-                    max={new Date().toISOString().split('T')[0]}
-                    {...register('immunization.hepB')}
-                  />
-                  <Input
-                    label="HPV"
-                    type="date"
-                    max={new Date().toISOString().split('T')[0]}
-                    {...register('immunization.hpv')}
-                  />
-                  <Input
-                    label="COVID-19"
-                    type="date"
-                    max={new Date().toISOString().split('T')[0]}
-                    {...register('immunization.covid19')}
-                  />
-                  <Input
-                    label="Tetanus Toxoid"
-                    type="date"
-                    max={new Date().toISOString().split('T')[0]}
-                    {...register('immunization.tetanusToxoid')}
-                  />
-                  <Input
-                    label="Inactivated Influenza"
-                    type="date"
-                    max={new Date().toISOString().split('T')[0]}
-                    {...register('immunization.inactivatedInfluenza')}
-                  />
-                  <Input
-                    label="Others"
-                    type="date"
-                    max={new Date().toISOString().split('T')[0]}
-                    {...register('immunization.others')}
-                  />
+                  {([
+                    ['hepB', 'Hepatitis B'],
+                    ['hpv', 'HPV'],
+                    ['covid19', 'COVID-19'],
+                    ['tetanusToxoid', 'Tetanus Toxoid'],
+                    ['inactivatedInfluenza', 'Inactivated Influenza'],
+                    ['others', 'Others'],
+                  ] as const).map(([fieldName, label]) => (
+                    <Controller
+                      key={fieldName}
+                      name={`immunization.${fieldName}`}
+                      control={control}
+                      render={({ field }) => (
+                        <DatePickerInput
+                          label={label}
+                          value={field.value}
+                          onChange={field.onChange}
+                          onBlur={field.onBlur}
+                          name={field.name}
+                          maxDate={new Date()}
+                        />
+                      )}
+                    />
+                  ))}
                 </div>
               </CardContent>
             </Card>
@@ -997,10 +1084,20 @@ export function SectionAPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-sm text-yellow-800">
-              Fields marked with risk indicators will be automatically flagged for targeted screening.
-              Review the targeted screening suggestions in Annex A after completing this section.
-            </p>
+            {riskFlags.length ? (
+              <div className="space-y-2">
+                <p className="text-sm font-medium text-yellow-900">
+                  {riskFlags.length} potential risk {riskFlags.length === 1 ? 'factor' : 'factors'} detected:
+                </p>
+                <ul className="list-disc pl-5 text-sm text-yellow-800">
+                  {riskFlags.map((flag) => <li key={flag}>{flag.replaceAll('_', ' ')}</li>)}
+                </ul>
+              </div>
+            ) : (
+              <p className="text-sm text-yellow-800">
+                No automatic risk factors detected from the fields entered so far.
+              </p>
+            )}
           </CardContent>
         </Card>
         

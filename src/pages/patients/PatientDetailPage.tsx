@@ -64,8 +64,9 @@ export function PatientDetailPage() {
   }
   
   const p = patient.data;
-  const currentAOG = getWeeksPregnant(p.info.birthday); // Should use LMP
-  const edd = calculateEDD(p.info.birthday); // Should use LMP
+  const lmp = p.info.lmp || p.obGyneHistory?.menstrual?.lmp;
+  const currentAOG = lmp ? getWeeksPregnant(lmp) : 0;
+  const edd = lmp ? calculateEDD(lmp) : '';
   
   return (
     <div className="printable-page space-y-6">
@@ -133,7 +134,7 @@ export function PatientDetailPage() {
                   <Calendar className="h-5 w-5 text-primary-600" />
                   <div>
                     <p className="text-sm text-muted-foreground">EDD</p>
-                    <p className="font-semibold">{formatShortDate(edd)}</p>
+                    <p className="font-semibold">{edd ? formatShortDate(edd) : 'Not recorded'}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">

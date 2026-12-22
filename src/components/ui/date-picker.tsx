@@ -29,6 +29,8 @@ function parseDateInput(input: string): Date | null {
 interface DatePickerProps {
   value?: Date | null;
   onChange?: (date: Date | null) => void;
+  onBlur?: React.FocusEventHandler<HTMLInputElement>;
+  name?: string;
   placeholder?: string;
   disabled?: boolean;
   minDate?: Date;
@@ -43,6 +45,8 @@ interface DatePickerProps {
 export function DatePicker({ 
   value, 
   onChange, 
+  onBlur,
+  name,
   placeholder = 'MM/DD/YYYY',
   disabled = false,
   minDate,
@@ -89,26 +93,25 @@ export function DatePicker({
     }
   };
 
-  const handleInputBlur = () => {
+  const handleInputBlur: React.FocusEventHandler<HTMLInputElement> = (event) => {
     const trimmedValue = inputValue.trim();
     if (!trimmedValue) {
       setInputError(false);
       onChange?.(null);
-      return;
+    } else {
+      const parsedDate = parseDateInput(trimmedValue);
+      if (!parsedDate || !isWithinAllowedRange(parsedDate)) {
+        setInputError(true);
+        if (valueTimestamp !== null) skipValueSyncRef.current = true;
+        onChange?.(null);
+      } else {
+        setInputValue(format(parsedDate, DATE_INPUT_FORMAT));
+        setInputError(false);
+        setDisplayMonth(parsedDate);
+        onChange?.(parsedDate);
+      }
     }
-
-    const parsedDate = parseDateInput(trimmedValue);
-    if (!parsedDate || !isWithinAllowedRange(parsedDate)) {
-      setInputError(true);
-      if (valueTimestamp !== null) skipValueSyncRef.current = true;
-      onChange?.(null);
-      return;
-    }
-
-    setInputValue(format(parsedDate, DATE_INPUT_FORMAT));
-    setInputError(false);
-    setDisplayMonth(parsedDate);
-    onChange?.(parsedDate);
+    onBlur?.(event);
   };
 
   const handleDayClick = (day: Date) => {
@@ -169,6 +172,7 @@ export function DatePicker({
         <div className="relative">
           <Input
             id={inputId}
+            name={name}
             type="text"
             inputMode="numeric"
             placeholder={placeholder}
@@ -270,3 +274,23 @@ export function DatePicker({
 }
 
 DatePicker.displayName = 'DatePicker';
+
+interface DatePickerInputProps extends Omit<DatePickerProps, 'value' | 'onChange'> {
+  value?: string | null;
+  onChange?: (value: string) => void;
+}
+
+export function DatePickerInput({ value, onChange, minDate, maxDate, ...props }: DatePickerInputProps) {
+  return (
+    <Input
+      {...props}
+      type="date"
+      value={value || ''}
+      min={minDate ? format(minDate, 'yyyy-MM-dd') : undefined}
+      max={maxDate ? format(maxDate, 'yyyy-MM-dd') : undefined}
+      onChange={(event) => onChange?.(event.currentTarget.value)}
+    />
+  );
+}
+
+DatePickerInput.displayName = 'DatePickerInput';

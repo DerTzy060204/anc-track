@@ -11,6 +11,8 @@ import facilitiesRouter from './routes/facilities.js';
 import notificationsRouter from './routes/notifications.js';
 import patientsRouter from './routes/patients.js';
 import settingsRouter from './routes/settings.js';
+import labsRouter from './routes/labs.js';
+import visitsRouter from './routes/visits.js';
 import usersRouter from './routes/users.js';
 
 const app = express();
@@ -69,6 +71,8 @@ app.use('/api/notifications', notificationsRouter);
 app.use('/api/patients', patientsRouter);
 app.use('/api/settings', settingsRouter);
 app.use('/api/audit-logs', auditLogsRouter);
+app.use('/api/labs', labsRouter);
+app.use('/api/visits', visitsRouter);
 
 app.use('/api', (_request, response) => {
   response.status(404).json({ error: 'API route not found.', code: 'not_found' });
